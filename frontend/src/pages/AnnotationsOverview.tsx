@@ -194,6 +194,11 @@ export const AnnotationsOverview = () => {
   };
 
   useEffect(() => {
+    const applied = filters.q ?? '';
+    setDraft((current) => (current.trim() === applied ? current : applied));
+  }, [filters.q]);
+
+  useEffect(() => {
     const text = draft.trim();
     if (text === (filters.q ?? '')) return undefined;
     const timer = setTimeout(() => update('q', text), SEARCH_DELAY_MS);

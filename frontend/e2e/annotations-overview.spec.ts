@@ -90,6 +90,18 @@ test('filters reach the server, live in the URL and can be cleared', async ({ pa
   await expect(page.getByText('Handwritten markup, preview not available')).toBeVisible();
 });
 
+test('opening the overview again from the menu drops the previous search', async ({ page }) => {
+  await stub(page);
+  await page.goto('/app/annotations?q=b1');
+  const search = page.getByRole('searchbox', { name: 'Search', exact: true });
+  await expect(search).toHaveValue('b1');
+  await page.getByRole('button', { name: /^Account: / }).click();
+  await page.getByRole('link', { name: 'Highlights and notes', exact: true }).click();
+  await expect(search).toHaveValue('');
+  await expect(page.getByText('4 annotations', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/annotations$/);
+});
+
 test('an empty overview explains the Kobo upload rule and offers the full import', async ({ page }) => {
   await stub(page, []);
   await page.goto('/app/annotations');
