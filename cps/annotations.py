@@ -40,6 +40,7 @@ import os
 import re
 import uuid
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from typing import Optional
 
 from flask import Blueprint, Response, abort, g, jsonify, request, url_for
@@ -107,7 +108,7 @@ DEVICE_ANNOTATION_PAGE_SIZE = 50
 MAX_DEVICE_ANNOTATION_PAGE = ((1 << 63) - 1) // DEVICE_ANNOTATION_PAGE_SIZE + 1
 DEVICE_ANNOTATION_TYPES = ("highlight", "note", "dogear")
 DEVICE_ANNOTATION_ROLES = ("origin", "assigned")
-OVERVIEW_PAGE_SIZE = 50
+OVERVIEW_PAGE_SIZE = 200
 MAX_OVERVIEW_QUERY_LENGTH = 200
 AUTHORITY_STATUSES = (
     "unseeded", "seeding", "authoritative", "quarantined", "disabled",
@@ -2101,11 +2102,14 @@ def render_csv(rows) -> str:
     """Render rows as RFC-4180-compatible CSV. Stable column order
     matches ``_EXPORT_FIELDS`` so round-trip parsers don't have to
     detect the order from the header."""
+    return _write_csv(_EXPORT_FIELDS, (_row_to_dict(r) for r in rows))
+
+
+def _write_csv(fieldnames, records) -> str:
     buf = io.StringIO()
-    writer = csv.DictWriter(buf, fieldnames=list(_EXPORT_FIELDS), quoting=csv.QUOTE_MINIMAL)
+    writer = csv.DictWriter(buf, fieldnames=list(fieldnames), quoting=csv.QUOTE_MINIMAL)
     writer.writeheader()
-    for r in rows:
-        writer.writerow(_row_to_dict(r))
+    writer.writerows(records)
     return buf.getvalue()
 
 
@@ -2586,36 +2590,148 @@ def _overview_books(books):
     }
 
 
-@annotations_bp.route("/api/annotations", methods=["GET"])
-@user_login_required
-def annotations_overview():
+def _overview_payload(page):
+    device_public_ids, devices = _annotation_device_payload(
+        current_user.id, ub.session, device_ids=page.device_ids,
+    )
+    return jsonify({
+        "annotations": [_overview_row(row, device_public_ids) for row in page.rows],
+        "books": _overview_books(page.books),
+        "devices": devices,
+        "totals_by_type": page.totals_by_type,
+        "orphaned_count": page.orphaned_count,
+        "colors": sorted(page.colors),
+        "sources": sorted(page.sources),
+        "has_unassigned": page.has_unassigned,
+        "next_cursor": page.next_cursor,
+    })
+
+
+def _overview_response(render, *, cursor=None, limit=None):
     try:
         filters, sort = _overview_request()
-        page = query_overview(
+        return render(query_overview(
             user=current_user, session=ub.session, library=calibre_db,
-            filters=filters, sort=sort, cursor=request.args.get("cursor"),
-            limit=OVERVIEW_PAGE_SIZE,
-        )
-        device_public_ids, devices = _annotation_device_payload(
-            current_user.id, ub.session, device_ids=page.device_ids,
-        )
-        return jsonify({
-            "annotations": [_overview_row(row, device_public_ids) for row in page.rows],
-            "books": _overview_books(page.books),
-            "devices": devices,
-            "totals_by_type": page.totals_by_type,
-            "orphaned_count": page.orphaned_count,
-            "colors": sorted(page.colors),
-            "sources": sorted(page.sources),
-            "has_unassigned": page.has_unassigned,
-            "next_cursor": page.next_cursor,
-        })
+            filters=filters, sort=sort, cursor=cursor, limit=limit,
+        ))
     except InvalidOverviewFilter as error:
         return _invalid_overview_response(error.field, str(error))
     except InvalidCursor as error:
         return _invalid_overview_response("cursor", str(error))
     except SQLAlchemyError:
         return _database_error_response("annotation overview")
+
+
+@annotations_bp.route("/api/annotations", methods=["GET"])
+@user_login_required
+def annotations_overview():
+    return _overview_response(
+        _overview_payload, cursor=request.args.get("cursor"), limit=OVERVIEW_PAGE_SIZE,
+    )
+
+
+CONTENT_NOT_AVAILABLE = "content not available"
+_OVERVIEW_EXPORT_FIELDS = (
+    "book_title", "annotation_type", "content_status", "provenance", *_EXPORT_FIELDS,
+)
+
+
+def _content_status(row):
+    if row.display_kind == "dogear":
+        return "no content"
+    has_content = any(
+        (value or "").strip()
+        for value in (row.annotation.highlighted_text, row.annotation.note_text)
+    )
+    if row.display_kind == "markup" or not has_content:
+        return CONTENT_NOT_AVAILABLE
+    return "captured"
+
+
+def _overview_export_record(row, books):
+    return {
+        "book_title": books[row.annotation.book_id].title,
+        "annotation_type": row.raw_type,
+        "content_status": _content_status(row),
+        "provenance": row.provenance,
+        **_row_to_dict(row.annotation),
+    }
+
+
+def _markdown_export_row(row):
+    annotation = row.annotation
+    text = annotation.highlighted_text
+    status = _content_status(row)
+    if status != "captured":
+        kind = row.raw_type or "unknown type"
+        marker = f"[{kind}: {status}]" if status == CONTENT_NOT_AVAILABLE else f"[{kind}]"
+        text = "\n".join(part for part in (marker, text) if part)
+    return SimpleNamespace(
+        highlighted_text=text,
+        highlight_color=annotation.highlight_color,
+        note_text=annotation.note_text,
+        chapter_progress=annotation.chapter_progress,
+        source=annotation.source,
+    )
+
+
+def _overview_rows_by_book(page):
+    grouped = {}
+    for row in page.rows:
+        grouped.setdefault(row.annotation.book_id, []).append(row)
+    return [(page.books[book_id], rows) for book_id, rows in grouped.items()]
+
+
+def _render_overview_markdown(page):
+    return "\n".join(
+        render_markdown(book.title, [_markdown_export_row(row) for row in rows])
+        for book, rows in _overview_rows_by_book(page)
+    )
+
+
+def _render_overview_csv(page):
+    return _write_csv(
+        _OVERVIEW_EXPORT_FIELDS,
+        (_overview_export_record(row, page.books) for row in page.rows),
+    )
+
+
+def _render_overview_json(page):
+    payload = {
+        "schema_version": 1,
+        "user_id": current_user.id,
+        "annotation_count": len(page.rows),
+        "orphaned_count": page.orphaned_count,
+        "books": [{
+            "book_id": book.id,
+            "book_title": book.title,
+            "annotation_count": len(rows),
+            "annotations": [_overview_export_record(row, page.books) for row in rows],
+        } for book, rows in _overview_rows_by_book(page)],
+    }
+    return json.dumps(payload, sort_keys=True, indent=2) + "\n"
+
+
+_OVERVIEW_EXPORTS = {
+    "md": ("text/markdown", _render_overview_markdown),
+    "csv": ("text/csv", _render_overview_csv),
+    "json": ("application/json", _render_overview_json),
+}
+
+
+@annotations_bp.route(
+    "/api/annotations/export.<any(md, csv, json):extension>", methods=["GET"],
+)
+@user_login_required
+def annotations_overview_export(extension):
+    mimetype, render = _OVERVIEW_EXPORTS[extension]
+    return _overview_response(lambda page: Response(
+        render(page),
+        mimetype=mimetype,
+        headers={"Content-Disposition": (
+            f'attachment; filename="highlights-and-notes.{extension}"'
+        )},
+    ))
 
 
 # ---------------------------------------------------------------------------

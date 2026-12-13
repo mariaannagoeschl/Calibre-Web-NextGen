@@ -2,62 +2,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 from datetime import datetime
-from types import SimpleNamespace
 
 import pytest
-from flask import Flask
 
-from tests.unit.annotation_overview_world import add, library, session, user  # noqa: F401
+from tests.unit.annotation_overview_world import (  # noqa: F401
+    add, client, device, fetch, library, session, user,
+)
 
 
 pytestmark = pytest.mark.unit
-
-
-@pytest.fixture
-def client(session, library, user, monkeypatch):
-    from cps import annotations, ub, usermanagement
-    from cps.cw_login import LoginManager
-
-    monkeypatch.setattr(annotations, "calibre_db", library)
-    monkeypatch.setattr(usermanagement, "config", SimpleNamespace(
-        config_allow_reverse_proxy_header_login=False,
-    ))
-    app = Flask(__name__)
-    app.secret_key = "test"
-    manager = LoginManager()
-    manager.init_app(app)
-
-    @manager.request_loader
-    def load(request):
-        user_id = request.headers.get("X-Test-User")
-        return session.get(ub.User, int(user_id)) if user_id else None
-
-    app.register_blueprint(annotations.annotations_bp)
-    return app.test_client()
-
-
-@pytest.fixture
-def fetch(client):
-    def _fetch(query="", *, user_id=7):
-        return client.get(
-            f"/api/annotations{query}", headers={"X-Test-User": str(user_id)},
-        )
-
-    return _fetch
-
-
-@pytest.fixture
-def device(session):
-    from cps import ub
-
-    def _device(label, *, user_id=7):
-        row = ub.Device(user_id=user_id, kind="kobo", display_name=label,
-                        model="Clara BW", active=True, created_by="auto")
-        session.add(row)
-        session.commit()
-        return row
-
-    return _device
 
 
 def test_signed_out_visitor_gets_401(client, add):
