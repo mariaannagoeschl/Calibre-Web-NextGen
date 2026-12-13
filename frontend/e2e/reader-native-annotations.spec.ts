@@ -103,6 +103,26 @@ test('native highlight maps into the existing EPUB, preserving web highlights an
   expect(errors).toEqual([]);
 });
 
+test('an annotation link opens its passage without moving the bookmark', async ({ page }) => {
+  const fixture = await openFixture(page, false, false, true);
+  const mark = page.locator('[data-id="native"] rect').first();
+  await expect(mark).not.toBeInViewport();
+  fixture.bookmarkWrites.length = 0;
+
+  await page.goto(`/app/read/${fixture.id}?annotation=native`);
+  await expect(mark).toBeInViewport({ timeout: 20_000 });
+  await page.waitForTimeout(1000);
+  expect(fixture.bookmarkWrites).toEqual([]);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('an annotation link without a usable place opens the list of highlights', async ({ page }) => {
+  const fixture = await openFixture(page);
+  await page.goto(`/app/read/${fixture.id}?annotation=deleted`);
+  await expect(page.getByRole('button', { name: 'Write a note' })).toBeVisible({ timeout: 20_000 });
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 for (const table of tableFixtures) {
   test(`a native highlight ${table.name} is visible despite implied tbody (#3045)`, async ({ page }) => {
     const errors: string[] = [];

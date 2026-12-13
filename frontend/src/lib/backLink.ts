@@ -28,6 +28,7 @@ const LIST_ORIGIN_PATTERNS = [
   SPA_ROUTES.search,
   SPA_ROUTES.table,
   SPA_ROUTES.duplicates,
+  SPA_ROUTES.annotationsOverview,
   SPA_ROUTES.library,
 ] as const;
 

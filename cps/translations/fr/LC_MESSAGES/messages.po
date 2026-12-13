@@ -22250,6 +22250,82 @@ msgstr "Exposer les étagères sélectionnées dans OPDS"
 msgid "Show Read/Unread Section"
 msgstr "Afficher la section Lu / Non lu"
 
+#: cps/spa_strings.py
+msgid "All highlights and notes of this book"
+msgstr "Tous les surlignages et notes de ce livre"
+
+#: cps/spa_strings.py
+msgid "Annotation without readable content"
+msgstr "Annotation sans contenu lisible"
+
+#: cps/spa_strings.py
+msgid "Clear filters"
+msgstr "Effacer les filtres"
+
+#: cps/spa_strings.py
+msgid "Color"
+msgstr "Couleur"
+
+#: cps/spa_strings.py
+msgid "Copied from the Kobo cloud"
+msgstr "Copié depuis le cloud Kobo"
+
+#: cps/spa_strings.py
+msgid "Dog-eared page"
+msgstr "Page cornée"
+
+#: cps/spa_strings.py
+msgid "Handwritten markup"
+msgstr "Annotation manuscrite"
+
+#: cps/spa_strings.py
+msgid "Handwritten markup, preview not available"
+msgstr "Annotation manuscrite, aperçu non disponible"
+
+#: cps/spa_strings.py
+msgid "Highlights with a note"
+msgstr "Surlignages avec une note"
+
+#: cps/spa_strings.py
+msgid "Import KoboReader.sqlite for a full copy"
+msgstr "Importer KoboReader.sqlite pour une copie complète"
+
+#: cps/spa_strings.py
+msgid "Kobo import or earlier sync"
+msgstr "Importation Kobo ou synchronisation antérieure"
+
+#: cps/spa_strings.py
+msgid "Kobo sync"
+msgstr "Synchronisation Kobo"
+
+#: cps/spa_strings.py
+msgid "No annotation matches these filters."
+msgstr "Aucune annotation ne correspond à ces filtres."
+
+#: cps/spa_strings.py
+msgid "Not listed: {n} annotations of books that are no longer in the library."
+msgstr "Non affichées : {n} annotations de livres qui ne sont plus dans la bibliothèque."
+
+#: cps/spa_strings.py
+msgid "Open in reader"
+msgstr "Ouvrir dans le lecteur"
+
+#: cps/spa_strings.py
+msgid "This page shows what this server holds, which can be less than what is on your devices. A Kobo only uploads annotations that changed since its last sync."
+msgstr "Cette page montre ce que ce serveur a enregistré, ce qui peut être moins que ce qui se trouve sur vos appareils. Une Kobo n’envoie que les annotations modifiées depuis sa dernière synchronisation."
+
+#: cps/spa_strings.py
+msgid "Unknown annotation type “{type}”, preview not available"
+msgstr "Type d’annotation inconnu « {type} », aperçu non disponible"
+
+#: cps/spa_strings.py
+msgid "Unknown type"
+msgstr "Type inconnu"
+
+#: cps/spa_strings.py
+msgid "{n} annotations"
+msgstr "{n} annotations"
+
 #~ msgid "An enforcement run is already in progress."
 #~ msgstr "Une exécution de l’application des règles est déjà en cours."
 

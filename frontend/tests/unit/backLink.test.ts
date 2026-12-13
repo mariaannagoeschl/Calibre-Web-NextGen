@@ -71,6 +71,7 @@ describe('list-origin classification', () => {
       '/ratings/10', '/formats', '/formats/epub', '/shelves', '/shelf/2', '/magic/6',
       '/hot', '/discover', '/rated', '/favorites', '/archived', '/search', '/table',
       '/duplicates',
+      '/annotations',
     ]) {
       assert.equal(isListOrigin(path), true, path);
     }

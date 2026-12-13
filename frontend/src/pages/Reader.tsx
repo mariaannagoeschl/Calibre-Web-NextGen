@@ -360,6 +360,7 @@ export function Reader({ id }: { id: string }) {
   const lookupModeRef = useRef(lookupMode);
   lookupModeRef.current = lookupMode;
   const requestedSource = new URLSearchParams(search).get('source');
+  const requestedAnnotationRef = useRef(new URLSearchParams(search).get('annotation'));
   const [placesOpen, setPlacesOpen] = useState(false);
   const { data: book, isLoading, error } = useBook(id);
   const { data: savedBookmark, isFetched: isBookmarkFetched } = useBookmark(id, 'epub');
@@ -2130,6 +2131,15 @@ export function Reader({ id }: { id: string }) {
               if (!cfi) return row;
               return { ...row, cfi_range: cfi };
             }));
+            const requested = displayRows.find((row) => row.annotation_id === requestedAnnotationRef.current);
+            const wasRequested = requestedAnnotationRef.current !== null;
+            requestedAnnotationRef.current = null;
+            const target = requested && (mapped.get(requested.annotation_id) ?? requested.cfi_range);
+            if (requested && target) goToAnnotation({ ...requested, cfi_range: target });
+            else if (wasRequested) {
+              setAnnOpen(true);
+              announce(t('Location unavailable'));
+            }
           })
           .catch(() => {
             if (!stale()) setAnnLoad('failed');

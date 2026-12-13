@@ -37,6 +37,7 @@ import { Table } from './pages/Table';
 import { Duplicates } from './pages/Duplicates';
 import { CcBrowse } from './pages/CcBrowse';
 import { Annotations } from './pages/Annotations';
+import { AnnotationsOverview } from './pages/AnnotationsOverview';
 import { WhatsNew } from './pages/WhatsNew';
 import { MagicShelf } from './pages/MagicShelf';
 import { MagicShelfView } from './pages/MagicShelfView';
@@ -219,6 +220,7 @@ export function App() {
           <Route path={SPA_ROUTES.editBook}>{(p) => <EditBook key={p.id} id={p.id} />}</Route>
           <Route path={SPA_ROUTES.coverPicker}>{(p) => <CoverPicker id={p.id} />}</Route>
           <Route path={SPA_ROUTES.annotations}>{(p) => <Annotations id={p.id} />}</Route>
+          <Route path={SPA_ROUTES.annotationsOverview}>{() => <AnnotationsOverview />}</Route>
           <Route path={SPA_ROUTES.book} component={BookDetail} />
 
           {/* Browse: entity lists + per-entity filtered catalog */}
