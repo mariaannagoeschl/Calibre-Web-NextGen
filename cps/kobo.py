@@ -5753,10 +5753,40 @@ def _serve_padded_cover_if_enabled(
     return response
 
 
+KOBO_COVER_REVALIDATE_CACHE_CONTROL = "private, no-cache"
+
+
+def _kobo_cover_request_is_current(book, requested_image_id, override):
+    try:
+        if override is None and not getattr(book, "has_cover", False):
+            return False
+        if requested_image_id != _get_cover_image_id(book):
+            return False
+        if override is None:
+            return True
+        expected = user_cover.kobo_resource_version_for_user(getattr(current_user, "id", None))
+        return bool(expected) and request.args.get("pc") == expected
+    except Exception as exc:
+        log.debug("Kobo Sync: could not check cover version for %s: %s", requested_image_id, exc)
+        return False
+
+
+def _apply_kobo_cover_cache_policy(response, book, requested_image_id, override):
+    if response is None or response.status_code not in (200, 304):
+        return response
+    response.headers["Cache-Control"] = (
+        helper.COVER_VERSIONED_CACHE_CONTROL
+        if _kobo_cover_request_is_current(book, requested_image_id, override)
+        else KOBO_COVER_REVALIDATE_CACHE_CONTROL
+    )
+    return response
+
+
 @kobo.route("/<book_uuid>/<width>/<height>/<isGreyscale>/image.jpg", defaults={'Quality': ""})
 @kobo.route("/<book_uuid>/<width>/<height>/<Quality>/<isGreyscale>/image.jpg")
 @requires_kobo_auth
 def HandleCoverImageRequest(book_uuid, width, height, Quality, isGreyscale):
+    requested_image_id = book_uuid
     book_uuid = _normalize_cover_uuid(book_uuid)
     user_library.mark_response_user_specific()
     try:
@@ -5797,18 +5827,18 @@ def HandleCoverImageRequest(book_uuid, width, height, Quality, isGreyscale):
             ),
             private=True,
         )
-        if padded_response is not None:
-            return padded_response
-        return user_cover.send_override(override)
+        if padded_response is None:
+            padded_response = user_cover.send_override(override)
+        return _apply_kobo_cover_cache_policy(padded_response, book, requested_image_id, override)
 
     padded_response = _serve_padded_cover_if_enabled(book_uuid, resolution)
     if padded_response is not None:
-        return padded_response
+        return _apply_kobo_cover_cache_policy(padded_response, book, requested_image_id, None)
 
     book_cover = helper.get_book_cover_with_uuid(book_uuid, resolution=resolution)
     if book_cover:
         log.debug("Serving local cover image of book %s" % book_uuid)
-        return book_cover
+        return _apply_kobo_cover_cache_policy(book_cover, book, requested_image_id, None)
 
     if not config.config_kobo_proxy:
         log.debug("Returning 404 for cover image of unknown book %s" % book_uuid)
