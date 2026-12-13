@@ -40,11 +40,15 @@ const stub = async (page: Page, available = rows) => {
   return requests;
 };
 
+const openFromAccountMenu = async (page: Page) => {
+  await page.getByRole('button', { name: /^Account: / }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Highlights and notes', exact: true }).click();
+};
+
 test('the account menu opens the overview and books expand to their annotations', async ({ page }) => {
   await stub(page);
   await page.goto('/app/');
-  await page.getByRole('button', { name: /^Account: / }).click();
-  await page.getByRole('link', { name: 'Highlights and notes', exact: true }).click();
+  await openFromAccountMenu(page);
   await expect(page).toHaveURL(/\/app\/annotations$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Highlights and notes' })).toBeVisible();
   await expect(page.getByText('4 annotations', { exact: true })).toBeVisible();
@@ -63,6 +67,22 @@ test('the account menu opens the overview and books expand to their annotations'
   await assertNoHorizontalOverflow(page);
   const scan = await new AxeBuilder({ page }).include('main').analyze();
   expect(scan.violations.filter((item) => ['critical', 'serious'].includes(item.impact ?? ''))).toEqual([]);
+});
+
+test('the sidebar opens the overview and marks it as the current page', async ({ page }, testInfo) => {
+  await stub(page);
+  await page.goto('/app/');
+  const openNavigation = async () => {
+    if (testInfo.project.name === 'mobile') await page.getByRole('button', { name: /open navigation/i }).click();
+  };
+  const link = page.locator('[data-shelf-drag-nav]').getByRole('link', { name: 'Highlights and notes', exact: true });
+  await openNavigation();
+  await expect(link).not.toHaveAttribute('aria-current', 'page');
+  await link.click();
+  await expect(page).toHaveURL(/\/app\/annotations$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Highlights and notes' })).toBeVisible();
+  await openNavigation();
+  await expect(link).toHaveAttribute('aria-current', 'page');
 });
 
 test('filters reach the server, live in the URL and can be cleared', async ({ page }) => {
@@ -95,8 +115,7 @@ test('opening the overview again from the menu drops the previous search', async
   await page.goto('/app/annotations?q=b1');
   const search = page.getByRole('searchbox', { name: 'Search', exact: true });
   await expect(search).toHaveValue('b1');
-  await page.getByRole('button', { name: /^Account: / }).click();
-  await page.getByRole('link', { name: 'Highlights and notes', exact: true }).click();
+  await openFromAccountMenu(page);
   await expect(search).toHaveValue('');
   await expect(page.getByText('4 annotations', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/app\/annotations$/);

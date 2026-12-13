@@ -1,6 +1,6 @@
 # Highlights and notes overview
 
-The overview lists every highlight, note and dog-ear the signed-in user has on this server, across all books. Open it from the account menu in the new UI under **Highlights and notes**, or go to `/app/annotations`.
+The overview lists every highlight, note and dog-ear the signed-in user has on this server, across all books. Open **Highlights and notes** from the sidebar or the account menu in the new UI, or go to `/app/annotations`.
 
 ## What it shows
 

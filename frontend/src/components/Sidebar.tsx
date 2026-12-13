@@ -3,7 +3,7 @@ import { Link, useLocation } from 'wouter';
 import {
   Library, Globe, BookCopy, BookPlus, Tag,
   Info, ListChecks, Table2, Wand2, Files, SlidersHorizontal, Check, RotateCcw, X, Pin, PinOff, ChevronDown, Plus,
-  Unplug,
+  Unplug, Highlighter,
 } from 'lucide-react';
 import { useShelves, useMe, useMagicShelves, useUpdateSidebar } from '../lib/queries';
 import { useT } from '../lib/i18n';
@@ -20,6 +20,7 @@ import { SidebarEditList } from './SidebarEditList';
 import { useShelfDrag } from './ShelfDrag';
 import { canEditShelf } from '../lib/permissions';
 import { initials } from '../lib/initials';
+import { SPA_ROUTES } from '../lib/routes';
 import styles from './Sidebar.module.css';
 
 // Lower-frequency info pages (pinned; not customizable).
@@ -469,6 +470,19 @@ export function Sidebar({ open, onClose, onNavigate }: SidebarProps) {
 
             {/* Smart shelves + power features (pinned). */}
             <ul className={styles.list} role="list">
+              {isAuthed && (
+                <li>
+                  <Link
+                    href={SPA_ROUTES.annotationsOverview}
+                    className={isActive(location, SPA_ROUTES.annotationsOverview, true) ? styles.itemActive : styles.item}
+                    aria-current={isActive(location, SPA_ROUTES.annotationsOverview, true) ? 'page' : undefined}
+                    onClick={onNavigate}
+                  >
+                    <Highlighter size={18} className={styles.icon} aria-hidden="true" focusable={false} />
+                    <span>{t('Highlights and notes')}</span>
+                  </Link>
+                </li>
+              )}
               {showList && (
                 <li>
                   <Link
