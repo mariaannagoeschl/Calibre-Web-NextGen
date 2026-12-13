@@ -8420,7 +8420,7 @@ msgstr "Hervorhebungen"
 
 #: cps/spa_strings.py
 msgid "Highlights and notes"
-msgstr "Hervorhebung und Notizen"
+msgstr "Hervorhebungen und Notizen"
 
 #: cps/spa_strings.py
 msgid "History"
