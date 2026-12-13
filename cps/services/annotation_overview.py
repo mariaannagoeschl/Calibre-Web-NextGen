@@ -70,6 +70,9 @@ class OverviewPage:
     orphaned_count: int
     books: dict
     device_ids: frozenset
+    has_unassigned: bool
+    colors: frozenset
+    sources: frozenset
 
 
 def display_kind(raw_type, *, has_text, has_note):
@@ -310,13 +313,10 @@ def query_overview(*, user, session, library, filters=OverviewFilters(),
     in_scope = live.filter(_in_values(
         ub.Annotation.book_id, {book_id for _key, book_id, _title in ranked},
     ))
-    device_ids = frozenset(
-        device_id
-        for pair in in_scope.with_entities(
-            ub.Annotation.origin_device_id, ub.Annotation.assigned_device_id,
-        ).distinct()
-        for device_id in pair if device_id is not None
-    )
+    facets = in_scope.with_entities(
+        ub.Annotation.origin_device_id, ub.Annotation.assigned_device_id,
+        ub.Annotation.highlight_color, ub.Annotation.source,
+    ).distinct().all()
 
     query = _apply_filters(in_scope, filters, ranked)
     totals = Counter()
@@ -368,5 +368,18 @@ def query_overview(*, user, session, library, filters=OverviewFilters(),
             count for book_id, count in per_book.items() if book_id not in existing
         ),
         books=_summarize_books(query, rows, ranked),
-        device_ids=device_ids,
+        device_ids=frozenset(
+            device_id for origin, assigned, _color, _source in facets
+            for device_id in (origin, assigned) if device_id is not None
+        ),
+        has_unassigned=any(
+            origin is None and assigned is None
+            for origin, assigned, _color, _source in facets
+        ),
+        colors=frozenset(
+            to_display_name(color) for _origin, _assigned, color, _source in facets
+        ) - {None},
+        sources=frozenset(
+            source or NO_SOURCE for _origin, _assigned, _color, source in facets
+        ),
     )

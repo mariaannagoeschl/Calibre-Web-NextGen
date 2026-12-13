@@ -47,7 +47,7 @@ from flask_babel import gettext as _
 from sqlalchemy import and_, case, false, func, literal, or_, select, union_all
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import calibre_db, logger, ub
+from . import calibre_db, db, logger, ub
 from .admin import admin_required
 from .cw_login import current_user
 from .db import FilteredBookVisibilityUnavailable
@@ -60,6 +60,15 @@ from .services.annotation_colors import (
     WEBREADER_COLOR_NAMES,
     to_display_name,
     to_storage_color,
+)
+from .services.annotation_overview import (
+    DISPLAY_KINDS,
+    NO_DEVICE,
+    NO_SOURCE,
+    SORTS,
+    InvalidCursor,
+    OverviewFilters,
+    query_overview,
 )
 from .services import device_capabilities, device_delivery, device_registry
 from .services.kobo_import import (
@@ -98,6 +107,8 @@ DEVICE_ANNOTATION_PAGE_SIZE = 50
 MAX_DEVICE_ANNOTATION_PAGE = ((1 << 63) - 1) // DEVICE_ANNOTATION_PAGE_SIZE + 1
 DEVICE_ANNOTATION_TYPES = ("highlight", "note", "dogear")
 DEVICE_ANNOTATION_ROLES = ("origin", "assigned")
+OVERVIEW_PAGE_SIZE = 50
+MAX_OVERVIEW_QUERY_LENGTH = 200
 AUTHORITY_STATUSES = (
     "unseeded", "seeding", "authoritative", "quarantined", "disabled",
 )
@@ -2474,6 +2485,137 @@ def annotations_export_json(book_id):
         mimetype="application/json",
         headers={"Content-Disposition": f'attachment; filename="{fname}"'},
     )
+
+
+class InvalidOverviewFilter(ValueError):
+    def __init__(self, field, message):
+        super().__init__(message)
+        self.field = field
+
+
+def _overview_choice(name, choices):
+    value = request.args.get(name)
+    if value is not None and value not in choices:
+        raise InvalidOverviewFilter(name, f"{name} must be one of {', '.join(choices)}")
+    return value
+
+
+def _overview_request():
+    book_id = request.args.get("book_id")
+    if book_id is not None:
+        try:
+            book_id = int(book_id)
+        except ValueError:
+            book_id = 0
+        if not 1 <= book_id < 1 << 63:
+            raise InvalidOverviewFilter("book_id", "book_id must be a positive integer")
+    device_id = None
+    public_id = request.args.get("device")
+    if public_id == "unknown":
+        device_id = NO_DEVICE
+    elif public_id is not None:
+        device = _owned_device(public_id, current_user.id, ub.session)
+        if device is None:
+            raise InvalidOverviewFilter("device", "device is not one of your devices")
+        device_id = device.id
+    text = request.args.get("q", "").strip()
+    if len(text) > MAX_OVERVIEW_QUERY_LENGTH:
+        raise InvalidOverviewFilter(
+            "q", f"q must be at most {MAX_OVERVIEW_QUERY_LENGTH} characters",
+        )
+    sources = (*sorted(ub.Annotation._VALID_SOURCES), NO_SOURCE)
+    return OverviewFilters(
+        book_id=book_id,
+        device_id=device_id,
+        kind=_overview_choice("type", DISPLAY_KINDS),
+        color=request.args.get("color") or None,
+        source=_overview_choice("source", sources),
+        text=text or None,
+    ), _overview_choice("sort", SORTS) or SORTS[0]
+
+
+def _invalid_overview_response(field, message):
+    return jsonify({"error": "invalid_filter", "field": field, "message": message}), 400
+
+
+def _overview_row(row, device_public_ids):
+    annotation = row.annotation
+    return {
+        "annotation_id": annotation.annotation_id,
+        "book_id": annotation.book_id,
+        "display_kind": row.display_kind,
+        "raw_type": row.raw_type,
+        "highlighted_text": annotation.highlighted_text,
+        "note_text": annotation.note_text,
+        "highlight_color": to_display_name(annotation.highlight_color),
+        "chapter_progress": annotation.chapter_progress,
+        "position_type": annotation.position_type,
+        "source": annotation.source,
+        "provenance": row.provenance,
+        "attachments_state": row.attachments_state,
+        "origin_device_id": device_public_ids.get(annotation.origin_device_id),
+        "assigned_device_id": device_public_ids.get(annotation.assigned_device_id),
+        "created_at": _device_timestamp_json(annotation.created_at),
+        "modified_at": _device_timestamp_json(row.modified_at),
+    }
+
+
+def _overview_books(books):
+    from .api.serializers import cover_url_for
+    from .services import user_cover
+    if not books:
+        return {}
+    overrides = user_cover.overrides_for_user(current_user.id, books, session=ub.session)
+    entities = calibre_db.session.query(db.Books).filter(db.Books.id.in_(books)).all()
+    return {
+        str(book.id): {
+            "id": book.id,
+            "title": book.title,
+            "cover_url": cover_url_for(book, "sm", overrides.get(book.id)),
+            "formats": [data.format for data in book.data],
+            "count": books[book.id].count,
+            "origins": [
+                {"source": source, "provenance": provenance, "count": count}
+                for (source, provenance), count in sorted(
+                    books[book.id].origins.items(),
+                    key=lambda item: (item[0][0] or "", item[0][1] or ""),
+                )
+            ],
+        }
+        for book in entities
+    }
+
+
+@annotations_bp.route("/api/annotations", methods=["GET"])
+@user_login_required
+def annotations_overview():
+    try:
+        filters, sort = _overview_request()
+        page = query_overview(
+            user=current_user, session=ub.session, library=calibre_db,
+            filters=filters, sort=sort, cursor=request.args.get("cursor"),
+            limit=OVERVIEW_PAGE_SIZE,
+        )
+        device_public_ids, devices = _annotation_device_payload(
+            current_user.id, ub.session, device_ids=page.device_ids,
+        )
+        return jsonify({
+            "annotations": [_overview_row(row, device_public_ids) for row in page.rows],
+            "books": _overview_books(page.books),
+            "devices": devices,
+            "totals_by_type": page.totals_by_type,
+            "orphaned_count": page.orphaned_count,
+            "colors": sorted(page.colors),
+            "sources": sorted(page.sources),
+            "has_unassigned": page.has_unassigned,
+            "next_cursor": page.next_cursor,
+        })
+    except InvalidOverviewFilter as error:
+        return _invalid_overview_response(error.field, str(error))
+    except InvalidCursor as error:
+        return _invalid_overview_response("cursor", str(error))
+    except SQLAlchemyError:
+        return _database_error_response("annotation overview")
 
 
 # ---------------------------------------------------------------------------
