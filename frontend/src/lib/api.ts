@@ -1241,7 +1241,7 @@ export interface MetaResult {
 
 export interface MetaSearchResponse {
   results: MetaResult[];
-  providers: { id: string; name: string; status: string; count: number; message: string }[];
+  providers: import('./coverPicker').ProviderStatus[];
 }
 
 export interface MetadataProvider {
