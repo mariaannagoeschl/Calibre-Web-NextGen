@@ -219,7 +219,7 @@ export const AnnotationsOverview = () => {
   const all = { value: '', label: t('All') };
 
   return (
-    <main className={styles.container}>
+    <div className={styles.container}>
       <header className={styles.header}>
         <Highlighter size={22} aria-hidden="true" focusable={false} />
         <h1>{t('Highlights and notes')}</h1>
@@ -303,6 +303,6 @@ export const AnnotationsOverview = () => {
             )}
           </>
         )}
-    </main>
+    </div>
   );
 };

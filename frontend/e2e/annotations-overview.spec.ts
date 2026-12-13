@@ -64,6 +64,7 @@ test('the account menu opens the overview and books expand to their annotations'
   await expect(page.getByRole('link', { name: 'Open in reader' }).first()).toHaveAttribute('href', '/app/read/1?annotation=a1');
   await expect(page.getByRole('link', { name: 'All highlights and notes of this book' })).toHaveAttribute('href', '/app/book/1/annotations');
 
+  await expect(page.getByRole('main')).toHaveCount(1);
   await assertNoHorizontalOverflow(page);
   const scan = await new AxeBuilder({ page }).include('main').analyze();
   expect(scan.violations.filter((item) => ['critical', 'serious'].includes(item.impact ?? ''))).toEqual([]);
