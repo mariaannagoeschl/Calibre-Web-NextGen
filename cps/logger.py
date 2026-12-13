@@ -14,13 +14,14 @@ import threading
 from logging import Formatter, StreamHandler
 from logging.handlers import RotatingFileHandler
 
+from . import search_trace
 from .constants import CONFIG_DIR as _CONFIG_DIR
 
 
 ACCESS_FORMATTER_GEVENT  = Formatter("%(message)s")
 ACCESS_FORMATTER_TORNADO = Formatter("[%(asctime)s] %(message)s")
 
-FORMATTER           = Formatter("[%(asctime)s] %(levelname)5s {%(name)s:%(lineno)d} %(message)s")
+FORMATTER           = search_trace.Formatter("[%(asctime)s] %(levelname)5s {%(name)s:%(lineno)d} %(message)s")
 DEFAULT_LOG_LEVEL   = logging.INFO
 DEFAULT_LOG_FILE    = os.path.join(_CONFIG_DIR, "calibre-web.log")
 DEFAULT_ACCESS_LOG  = os.path.join(_CONFIG_DIR, "access.log")
@@ -387,6 +388,8 @@ class StderrLogger(object):
         except Exception:
             self.log.debug("Logging Error")
 
+
+search_trace.install()
 
 # default configuration, before application settings are applied
 setup(LOG_TO_STDERR, logging.DEBUG if os.environ.get('FLASK_DEBUG') else DEFAULT_LOG_LEVEL)
