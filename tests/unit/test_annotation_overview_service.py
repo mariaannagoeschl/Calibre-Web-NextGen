@@ -80,16 +80,34 @@ def test_books_the_user_may_not_see_leak_neither_rows_nor_counts(
     assert page.orphaned_count == 0
 
 
-def test_archived_and_removed_books_stay_listed_like_the_per_book_page(
-        session, add, overview, user):
-    from cps import ub
-
+def test_books_removed_from_a_personal_library_stay_listed(session, add, overview, user):
     user.has_own_library = True
-    session.add(ub.ArchivedBook(user_id=7, book_id=1, is_archived=True))
     session.commit()
     add("kept", book_id=1)
 
     assert _ids(overview()) == ["kept"]
+
+
+def test_archived_books_are_left_out_without_counting_as_orphaned(session, add, overview):
+    from cps import ub
+
+    session.add_all([
+        ub.ArchivedBook(user_id=7, book_id=1, is_archived=True),
+        ub.ArchivedBook(user_id=7, book_id=2, is_archived=False),
+        ub.ArchivedBook(user_id=8, book_id=3, is_archived=True),
+    ])
+    session.commit()
+    add("archived", book_id=1, source="koreader", highlight_color="red")
+    add("restored", book_id=2)
+    add("archived-by-someone-else", book_id=3)
+
+    page = overview()
+
+    assert sorted(_ids(page)) == ["archived-by-someone-else", "restored"]
+    assert set(page.books) == {2, 3}
+    assert page.totals_by_type == {"highlight": 2}
+    assert page.sources == {"kobo"}
+    assert page.orphaned_count == 0
 
 
 def test_rows_of_deleted_books_are_counted_as_orphaned(add, overview):

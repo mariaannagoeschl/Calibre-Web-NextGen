@@ -36,7 +36,9 @@ Kobo devices with a stylus store handwriting as a separate type, `markup`. The s
 
 ## Books that are not listed
 
-Annotations are only listed for books you may see. Books you have hidden, and books your account is not allowed to see, are left out. Archived books are included.
+Annotations are only listed for books you may see. Books you have hidden, and books your account is not allowed to see, are left out.
+
+Archived books are left out too, both on the page and in exports. Their annotations stay stored and appear again when you take the book out of the archive. Until then you can read them on the page of the book. Deleting a book on a Kobo can archive it on the server, unless your account only syncs selected shelves.
 
 If a book was deleted from the library, its annotations stay stored. The page shows how many there are, but not their text.
 

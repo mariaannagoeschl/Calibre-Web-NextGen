@@ -22200,7 +22200,7 @@ msgstr "Zeige Gelesen/Ungelesen-Abschnitt"
 
 #: cps/spa_strings.py
 msgid "All highlights and notes of this book"
-msgstr "Alle Markierungen und Notizen dieses Buchs"
+msgstr "Alle Hervorhebungen und Notizen dieses Buchs"
 
 #: cps/spa_strings.py
 msgid "Annotation without readable content"
@@ -22232,7 +22232,7 @@ msgstr "Handschriftliche Markierung, keine Vorschau verfügbar"
 
 #: cps/spa_strings.py
 msgid "Highlights with a note"
-msgstr "Markierungen mit Notiz"
+msgstr "Hervorhebungen mit Notiz"
 
 #: cps/spa_strings.py
 msgid "Import KoboReader.sqlite for a full copy"

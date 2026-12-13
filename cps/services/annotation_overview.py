@@ -134,7 +134,7 @@ def _resolve_books(library, user, candidates):
     visible = library.session.query(
         db.Books.id, db.Books.title, db.Books.sort,
     ).filter(in_candidates, library.common_filters(
-        allow_show_archived=True, allow_show_global=True, user=user,
+        allow_show_global=True, user=user,
     )).all()
     ranked = sorted(
         ((sort or title or "").casefold(), book_id, title or "")
