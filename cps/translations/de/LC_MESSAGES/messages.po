@@ -8416,11 +8416,11 @@ msgstr "Markierung gespeichert"
 
 #: cps/spa_strings.py
 msgid "Highlights"
-msgstr "Hervorhebungen"
+msgstr "Markierungen"
 
 #: cps/spa_strings.py
 msgid "Highlights and notes"
-msgstr "Hervorhebungen und Notizen"
+msgstr "Markierungen und Notizen"
 
 #: cps/spa_strings.py
 msgid "History"
@@ -9470,7 +9470,7 @@ msgstr "Keine ausgeschlossenen Tags"
 #: cps/spa_strings.py
 msgid "No highlights yet. Select text in the book to make one."
 msgstr ""
-"Noch keine Hervorhebungen vorhanden. Markieren Sie Text im Buch, um eine zu "
+"Noch keine Markierungen vorhanden. Markieren Sie Text im Buch, um eine zu "
 "erstellen."
 
 #: cps/spa_strings.py
@@ -22200,7 +22200,7 @@ msgstr "Zeige Gelesen/Ungelesen-Abschnitt"
 
 #: cps/spa_strings.py
 msgid "All highlights and notes of this book"
-msgstr "Alle Hervorhebungen und Notizen dieses Buchs"
+msgstr "Alle Markierungen und Notizen dieses Buchs"
 
 #: cps/spa_strings.py
 msgid "Annotation without readable content"
@@ -22232,7 +22232,7 @@ msgstr "Handschriftliche Markierung, keine Vorschau verfügbar"
 
 #: cps/spa_strings.py
 msgid "Highlights with a note"
-msgstr "Hervorhebungen mit Notiz"
+msgstr "Markierungen mit Notiz"
 
 #: cps/spa_strings.py
 msgid "Import KoboReader.sqlite for a full copy"
