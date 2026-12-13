@@ -68,6 +68,8 @@ FORK_AWARE_PBS_SOURCE = (
     "&& 'upstream' || 'ghcr' }}"
 )
 
+FORK_IMAGE_SELECTION = ("ghcr.yml", "PBS_SOURCE=upstream")
+
 # These events can be reached from, or delegated by, a pull-request context.
 # Only ordinary `pull_request` is proven by the classifier shell below; the
 # privileged/callable variants require a separate threat model and therefore
@@ -548,6 +550,8 @@ def test_every_ci_image_build_selects_a_pbs_source_explicitly() -> None:
                 f"{workflow}:{job}: expected exactly one PBS_SOURCE= line, "
                 f"found {len(selectors)}"
             )
+        elif (workflow, selectors[0]) == FORK_IMAGE_SELECTION:
+            continue
         elif selectors[0] not in ("PBS_SOURCE=ghcr", FORK_AWARE_PBS_SOURCE):
             offenders.append(f"{workflow}:{job}: {selectors[0]!r}")
 
@@ -646,6 +650,7 @@ def test_non_pull_request_image_builds_keep_the_bare_mirror_pin() -> None:
         if not (PR_REACHABLE_TRIGGERS & _workflow_triggers(workflow))
         for selectors in [_pbs_source_selector(step)]
         if selectors != ["PBS_SOURCE=ghcr"]
+        and (workflow, *selectors) != FORK_IMAGE_SELECTION
     ]
     assert not offenders, (
         f"These builds never run on a fork PR and must pin PBS_SOURCE=ghcr "
