@@ -5895,6 +5895,13 @@ def _rating_resource_url(calibre_web_url=""):
         book_uuid="{ProductId}", rating="{Rating}", _external=not calibre_web_url))
 
 
+def _reading_state_resource_url(calibre_web_url=""):
+    """The `reading_state` init resource: CWNG's route with Kobo's placeholder kept literal."""
+    return calibre_web_url + unquote(url_for(
+        "kobo.HandleStateRequest", auth_token=kobo_auth.get_auth_token(),
+        book_uuid="{Ids}", _external=not calibre_web_url))
+
+
 def _rating_for_a_book_cwng_does_not_serve(book_uuid):
     # Only the Store can take this rating, and only through the proxy. With the
     # proxy off there is nowhere to send it; answer 200 anyway, because a 404 on
@@ -6267,6 +6274,7 @@ def HandleInitRequest():
         kobo_resources["library_sync"] = calibre_web_url + url_for("kobo.HandleSyncRequest",
                                                                     auth_token=kobo_auth.get_auth_token())
         kobo_resources["rating"] = _rating_resource_url(calibre_web_url)
+        kobo_resources["reading_state"] = _reading_state_resource_url(calibre_web_url)
     else:
         kobo_resources["image_host"] = url_for("web.index", _external=True).strip("/")
         kobo_resources["image_url_quality_template"] = unquote(url_for("kobo.HandleCoverImageRequest",
@@ -6294,6 +6302,7 @@ def HandleInitRequest():
                                                   auth_token=kobo_auth.get_auth_token(),
                                                   _external=True)
         kobo_resources["rating"] = _rating_resource_url()
+        kobo_resources["reading_state"] = _reading_state_resource_url()
 
     # Point devices at local OAuth when they aren't using the Kobo Store.
     if not config.config_kobo_proxy:
