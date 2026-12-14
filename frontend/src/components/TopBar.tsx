@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback, type MouseEvent, type ReactNode } from 'react';
-import { BookMarked, LogIn, LogOut, Menu, Search, ChevronDown, User, Bug, BookOpen, Sparkles, Shield, UploadCloud, LifeBuoy, FileArchive } from 'lucide-react';
+import { BookMarked, LogIn, LogOut, Menu, Search, ChevronDown, User, Bug, BookOpen, Sparkles, Shield, UploadCloud, LifeBuoy, FileArchive, Highlighter } from 'lucide-react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { GithubMark, DiscordMark } from './BrandIcons';
 import { KofiMark, KOFI_URL } from './KofiMark';
@@ -7,7 +7,7 @@ import { BrandName } from './BrandName';
 import { Avatar } from './Avatar';
 import { Spinner } from './Spinner';
 import { useMe } from '../lib/queries';
-import { AUTH_ROUTES } from '../lib/routes';
+import { AUTH_ROUTES, SPA_ROUTES } from '../lib/routes';
 import { useT } from '../lib/i18n';
 import { collectContext, reportTarget } from '../lib/reportBuilder';
 import { useWhatsNewUnread } from '../lib/whatsNew';
@@ -331,6 +331,9 @@ function UserMenu({ userName, onLogout }: { userName: string; onLogout: () => vo
         <div className={styles.panel}>
           {!isGuest && (
             <MenuItem icon={<User size={15} />} label={t('My account')} to="/account" onSelect={close} />
+          )}
+          {!isGuest && (
+            <MenuItem icon={<Highlighter size={15} />} label={t('Highlights and notes')} to={SPA_ROUTES.annotationsOverview} onSelect={close} />
           )}
           {canUpload && (
             <MenuItem icon={<UploadCloud size={15} />} label={t('Upload books')} to="/upload" onSelect={close} />

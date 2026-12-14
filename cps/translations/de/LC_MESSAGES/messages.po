@@ -8416,11 +8416,11 @@ msgstr "Markierung gespeichert"
 
 #: cps/spa_strings.py
 msgid "Highlights"
-msgstr "Hervorhebungen"
+msgstr "Markierungen"
 
 #: cps/spa_strings.py
 msgid "Highlights and notes"
-msgstr "Hervorhebung und Notizen"
+msgstr "Markierungen und Notizen"
 
 #: cps/spa_strings.py
 msgid "History"
@@ -9470,7 +9470,7 @@ msgstr "Keine ausgeschlossenen Tags"
 #: cps/spa_strings.py
 msgid "No highlights yet. Select text in the book to make one."
 msgstr ""
-"Noch keine Hervorhebungen vorhanden. Markieren Sie Text im Buch, um eine zu "
+"Noch keine Markierungen vorhanden. Markieren Sie Text im Buch, um eine zu "
 "erstellen."
 
 #: cps/spa_strings.py
@@ -22197,6 +22197,82 @@ msgstr "Ausgewählte Regale für OPDS freigeben"
 #: cps/templates/user_table.html
 msgid "Show Read/Unread Section"
 msgstr "Zeige Gelesen/Ungelesen-Abschnitt"
+
+#: cps/spa_strings.py
+msgid "All highlights and notes of this book"
+msgstr "Alle Markierungen und Notizen dieses Buchs"
+
+#: cps/spa_strings.py
+msgid "Annotation without readable content"
+msgstr "Anmerkung ohne lesbaren Inhalt"
+
+#: cps/spa_strings.py
+msgid "Clear filters"
+msgstr "Filter zurücksetzen"
+
+#: cps/spa_strings.py
+msgid "Color"
+msgstr "Farbe"
+
+#: cps/spa_strings.py
+msgid "Copied from the Kobo cloud"
+msgstr "Aus der Kobo-Cloud übernommen"
+
+#: cps/spa_strings.py
+msgid "Dog-eared page"
+msgstr "Seite mit Eselsohr"
+
+#: cps/spa_strings.py
+msgid "Handwritten markup"
+msgstr "Handschriftliche Markierung"
+
+#: cps/spa_strings.py
+msgid "Handwritten markup, preview not available"
+msgstr "Handschriftliche Markierung, keine Vorschau verfügbar"
+
+#: cps/spa_strings.py
+msgid "Highlights with a note"
+msgstr "Markierungen mit Notiz"
+
+#: cps/spa_strings.py
+msgid "Import KoboReader.sqlite for a full copy"
+msgstr "KoboReader.sqlite importieren, um alles zu übernehmen"
+
+#: cps/spa_strings.py
+msgid "Kobo import or earlier sync"
+msgstr "Kobo-Import oder frühere Synchronisierung"
+
+#: cps/spa_strings.py
+msgid "Kobo sync"
+msgstr "Kobo-Synchronisierung"
+
+#: cps/spa_strings.py
+msgid "No annotation matches these filters."
+msgstr "Keine Anmerkung passt zu diesen Filtern."
+
+#: cps/spa_strings.py
+msgid "Not listed: {n} annotations of books that are no longer in the library."
+msgstr "Nicht aufgeführt: {n} Anmerkungen zu Büchern, die nicht mehr in der Bibliothek sind."
+
+#: cps/spa_strings.py
+msgid "Open in reader"
+msgstr "Im Reader öffnen"
+
+#: cps/spa_strings.py
+msgid "This page shows what this server holds, which can be less than what is on your devices. A Kobo only uploads annotations that changed since its last sync."
+msgstr "Diese Seite zeigt, was dieser Server gespeichert hat. Das kann weniger sein als auf deinen Geräten. Ein Kobo lädt nur Anmerkungen hoch, die sich seit der letzten Synchronisierung geändert haben."
+
+#: cps/spa_strings.py
+msgid "Unknown annotation type “{type}”, preview not available"
+msgstr "Unbekannter Anmerkungstyp „{type}“, keine Vorschau verfügbar"
+
+#: cps/spa_strings.py
+msgid "Unknown type"
+msgstr "Unbekannter Typ"
+
+#: cps/spa_strings.py
+msgid "{n} annotations"
+msgstr "{n} Anmerkungen"
 
 #~ msgid "An enforcement run is already in progress."
 #~ msgstr "Ein Einbettungslauf wird bereits ausgeführt."

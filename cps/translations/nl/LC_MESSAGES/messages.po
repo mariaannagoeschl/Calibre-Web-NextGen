@@ -16880,7 +16880,7 @@ msgstr "Synchroniseer geselecteerde boekenplanken met Kobo"
 
 #: cps/templates/config_view_edit.html cps/templates/shelf_reorder.html
 msgid "Sort by"
-msgstr ""
+msgstr "Sorteren op"
 
 #: cps/templates/config_view_edit.html
 msgid "Custom column hierarchy"
@@ -20831,7 +20831,7 @@ msgstr ""
 
 #: cps/templates/tasks.html
 msgid "Type"
-msgstr ""
+msgstr "Type"
 
 #: cps/templates/tasks.html
 msgid ""
@@ -21446,6 +21446,82 @@ msgstr "Synchroniseer geselecteerde boekenplanken met Kobo"
 #, fuzzy
 msgid "Show Read/Unread Section"
 msgstr "Toon gelezen/niet gelezen selectie"
+
+#: cps/spa_strings.py
+msgid "All highlights and notes of this book"
+msgstr "Alle markeringen en notities van dit boek"
+
+#: cps/spa_strings.py
+msgid "Annotation without readable content"
+msgstr "Annotatie zonder leesbare inhoud"
+
+#: cps/spa_strings.py
+msgid "Clear filters"
+msgstr "Filters wissen"
+
+#: cps/spa_strings.py
+msgid "Color"
+msgstr "Kleur"
+
+#: cps/spa_strings.py
+msgid "Copied from the Kobo cloud"
+msgstr "Overgenomen uit de Kobo-cloud"
+
+#: cps/spa_strings.py
+msgid "Dog-eared page"
+msgstr "Pagina met ezelsoor"
+
+#: cps/spa_strings.py
+msgid "Handwritten markup"
+msgstr "Handgeschreven markering"
+
+#: cps/spa_strings.py
+msgid "Handwritten markup, preview not available"
+msgstr "Handgeschreven markering, geen voorbeeld beschikbaar"
+
+#: cps/spa_strings.py
+msgid "Highlights with a note"
+msgstr "Markeringen met een notitie"
+
+#: cps/spa_strings.py
+msgid "Import KoboReader.sqlite for a full copy"
+msgstr "KoboReader.sqlite importeren voor een volledige kopie"
+
+#: cps/spa_strings.py
+msgid "Kobo import or earlier sync"
+msgstr "Kobo-import of eerdere synchronisatie"
+
+#: cps/spa_strings.py
+msgid "Kobo sync"
+msgstr "Kobo-synchronisatie"
+
+#: cps/spa_strings.py
+msgid "No annotation matches these filters."
+msgstr "Geen annotatie voldoet aan deze filters."
+
+#: cps/spa_strings.py
+msgid "Not listed: {n} annotations of books that are no longer in the library."
+msgstr "Niet getoond: {n} annotaties van boeken die niet meer in de bibliotheek staan."
+
+#: cps/spa_strings.py
+msgid "Open in reader"
+msgstr "Openen in de lezer"
+
+#: cps/spa_strings.py
+msgid "This page shows what this server holds, which can be less than what is on your devices. A Kobo only uploads annotations that changed since its last sync."
+msgstr "Deze pagina toont wat deze server heeft opgeslagen. Dat kan minder zijn dan wat op je apparaten staat. Een Kobo uploadt alleen annotaties die sinds de laatste synchronisatie zijn gewijzigd."
+
+#: cps/spa_strings.py
+msgid "Unknown annotation type “{type}”, preview not available"
+msgstr "Onbekend annotatietype ‘{type}’, geen voorbeeld beschikbaar"
+
+#: cps/spa_strings.py
+msgid "Unknown type"
+msgstr "Onbekend type"
+
+#: cps/spa_strings.py
+msgid "{n} annotations"
+msgstr "{n} annotaties"
 
 #, fuzzy
 #~ msgid "Error scheduling EPUB Fixer"
