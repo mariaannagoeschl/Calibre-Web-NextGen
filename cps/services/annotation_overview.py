@@ -31,7 +31,7 @@ _BLANKS = " \t\r\n"
 
 
 class InvalidCursor(ValueError):
-    pass
+    field = "cursor"
 
 
 @dataclass(frozen=True)
@@ -104,19 +104,12 @@ _EFFECTIVE_DEVICE = func.coalesce(
 )
 
 
-def _in_values(column, values):
-    values = sorted(values)
-    if not values:
-        return false()
-    items = func.json_each(json.dumps(values)).table_valued("value").alias()
+def in_values(column, values):
+    items = func.json_each(json.dumps(sorted(values))).table_valued("value").alias()
     return column.in_(select(items.c.value))
 
 
-def _matches(column, value):
-    return column.is_(None) if value is None else column == value
-
-
-def _live_annotations(session, user_id):
+def live_annotations(session, user_id):
     return session.query(ub.Annotation).filter(
         ub.Annotation.user_id == user_id,
         or_(ub.Annotation.hidden.is_(None), ub.Annotation.hidden.is_(False)),
@@ -127,7 +120,7 @@ def _resolve_books(library, user, candidates):
     if not candidates:
         return [], set()
     library.ensure_session()
-    in_candidates = _in_values(db.Books.id, candidates)
+    in_candidates = in_values(db.Books.id, candidates)
     existing = {
         book_id for (book_id,) in library.session.query(db.Books.id).filter(in_candidates)
     }
@@ -157,29 +150,27 @@ def _text_matches(query, text, ranked):
     }
 
 
-def _apply_filters(query, filters, ranked):
+def _apply_filters(query, filters, ranked, stored_colors):
     if filters.book_id is not None:
         query = query.filter(ub.Annotation.book_id == filters.book_id)
     if filters.device_id is not None:
-        query = query.filter(_matches(
-            _EFFECTIVE_DEVICE,
-            None if filters.device_id == NO_DEVICE else filters.device_id,
-        ))
+        query = query.filter(
+            _EFFECTIVE_DEVICE == (None if filters.device_id == NO_DEVICE else filters.device_id),
+        )
     if filters.source is not None:
-        query = query.filter(_matches(
-            ub.Annotation.source,
-            None if filters.source == NO_SOURCE else filters.source,
-        ))
+        query = query.filter(
+            ub.Annotation.source == (None if filters.source == NO_SOURCE else filters.source),
+        )
     if filters.color is not None:
         wanted = to_display_name(filters.color)
-        stored = {
-            color for (color,) in query.with_entities(ub.Annotation.highlight_color).distinct()
+        query = query.filter(in_values(ub.Annotation.highlight_color, {
+            color for color in stored_colors
             if color is not None and to_display_name(color) == wanted
-        }
-        query = query.filter(_in_values(ub.Annotation.highlight_color, stored))
+        }))
     if filters.text:
-        query = query.filter(_in_values(
-            ub.Annotation.id, _text_matches(query, filters.text, ranked),
+        unindexed_id = ub.Annotation.id + 0
+        query = query.filter(in_values(
+            unindexed_id, _text_matches(query, filters.text, ranked),
         ))
     return query
 
@@ -219,20 +210,19 @@ def _decode_cursor(cursor, sort):
 
 
 def _after_modified(cursor):
-    same = and_(_matches(_MODIFIED_AT, cursor["modified"]), ub.Annotation.id < cursor["id"])
+    same = and_(_MODIFIED_AT == cursor["modified"], ub.Annotation.id < cursor["id"])
     if cursor["modified"] is None:
         return same
     return or_(_MODIFIED_AT < cursor["modified"], _MODIFIED_AT.is_(None), same)
 
 
 def _after_title(cursor, rank, ranked):
-    keys = [(key, book_id) for key, book_id, _title in ranked]
     target = (cursor["key"], cursor["book"])
-    position = bisect_left(keys, target)
-    if position == len(keys) or keys[position] != target:
+    position = bisect_left(ranked, target)
+    if position == len(ranked) or ranked[position][:2] != target:
         return rank >= position
     progress = ub.Annotation.chapter_progress
-    same = and_(_matches(progress, cursor["progress"]), ub.Annotation.id > cursor["id"])
+    same = and_(progress == cursor["progress"], ub.Annotation.id > cursor["id"])
     if cursor["progress"] is not None:
         same = or_(progress > cursor["progress"], progress.is_(None), same)
     return or_(rank > position, and_(rank == position, same))
@@ -279,9 +269,9 @@ def _with_materialization(query):
 
 def _summarize_books(query, rows, ranked):
     on_page = {row.annotation.book_id for row in rows}
-    origins = {book_id: Counter() for book_id in on_page}
+    origins = {book_id: {} for book_id in on_page}
     grouped = _with_materialization(
-        query.filter(_in_values(ub.Annotation.book_id, on_page)),
+        query.filter(in_values(ub.Annotation.book_id, on_page)),
     ).with_entities(
         ub.Annotation.book_id, ub.Annotation.source,
         ub.KoboAnnotationMaterialization.provenance, func.count(ub.Annotation.id),
@@ -290,11 +280,11 @@ def _summarize_books(query, rows, ranked):
         ub.KoboAnnotationMaterialization.provenance,
     )
     for book_id, source, provenance, count in grouped:
-        origins[book_id][(source, provenance)] += count
+        origins[book_id][(source, provenance)] = count
     return {
         book_id: OverviewBook(
             id=book_id, title=title, count=sum(origins[book_id].values()),
-            origins=dict(origins[book_id]),
+            origins=origins[book_id],
         )
         for _key, book_id, title in ranked if book_id in on_page
     }
@@ -305,12 +295,12 @@ def query_overview(*, user, session, library, filters=OverviewFilters(),
     if sort not in SORTS:
         raise ValueError(f"unknown sort: {sort!r}")
     after = None if cursor is None else _decode_cursor(cursor, sort)
-    live = _live_annotations(session, int(user.id))
+    live = live_annotations(session, int(user.id))
     per_book = dict(live.with_entities(
         ub.Annotation.book_id, func.count(ub.Annotation.id),
     ).group_by(ub.Annotation.book_id).all())
     ranked, existing = _resolve_books(library, user, per_book)
-    in_scope = live.filter(_in_values(
+    in_scope = live.filter(in_values(
         ub.Annotation.book_id, {book_id for _key, book_id, _title in ranked},
     ))
     facets = in_scope.with_entities(
@@ -318,7 +308,10 @@ def query_overview(*, user, session, library, filters=OverviewFilters(),
         ub.Annotation.highlight_color, ub.Annotation.source,
     ).distinct().all()
 
-    query = _apply_filters(in_scope, filters, ranked)
+    query = _apply_filters(
+        in_scope, filters, ranked,
+        {color for _origin, _assigned, color, _source in facets},
+    )
     totals = Counter()
     wanted_shapes = []
     for raw_type, has_text, has_note, count in query.with_entities(
@@ -329,11 +322,11 @@ def query_overview(*, user, session, library, filters=OverviewFilters(),
         totals[kind] += count
         if kind == filters.kind:
             wanted_shapes.append(and_(
-                _matches(ub.Annotation.annotation_type, raw_type),
+                ub.Annotation.annotation_type == raw_type,
                 _HAS_TEXT == has_text, _HAS_NOTE == has_note,
             ))
     if filters.kind is not None:
-        query = query.filter(or_(*wanted_shapes) if wanted_shapes else false())
+        query = query.filter(or_(false(), *wanted_shapes))
 
     listing = _order(_with_materialization(query), sort, after, ranked).with_entities(
         ub.Annotation, _HAS_TEXT, _HAS_NOTE, _MODIFIED_AT,

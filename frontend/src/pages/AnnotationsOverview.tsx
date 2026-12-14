@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { BookOpen, Bookmark, Download, Highlighter, PenLine, Search } from 'lucide-react';
 import { apiGet, apiUrl } from '../lib/api';
 import { useMe } from '../lib/queries';
@@ -10,9 +10,10 @@ import { annotationDeviceLabel, effectiveDevice } from '../lib/annotationDevices
 import { useIntersectionObserver } from '../lib/useIntersectionObserver';
 import { useI18n, useT, type TFunction } from '../lib/i18n';
 import { browserLocale } from '../lib/locale';
+import { COLOR_HEX, sourceLabel } from '../lib/annotationLabels';
 import {
-  filterQuery, groupByBook, hasActiveFilter, originLabel, parseFilters, placeholderFor, readerHref,
-  sourceLabel, type DisplayKind, type FilterKey, type OverviewAnnotation, type OverviewGroup,
+  DISPLAY_KINDS, filterQuery, groupByBook, hasActiveFilter, originLabel, parseFilters, placeholderFor, readerHref,
+  type DisplayKind, type FilterKey, type OverviewAnnotation, type OverviewBook, type OverviewGroup,
   type OverviewPage,
 } from '../lib/annotationsOverview';
 import { SPA_ROUTES } from '../lib/routes';
@@ -21,11 +22,7 @@ import { EmptyState } from '../components/EmptyState';
 import { SpinnerCentered } from '../components/Spinner';
 import styles from './AnnotationsOverview.module.css';
 
-const COLOR_HEX: Record<string, string> = {
-  yellow: '#e6c34a', red: '#d9534f', green: '#5cb85c', blue: '#5b9bd5', pink: '#e8afcf', grey: '#a0a0a0',
-};
 const EXPORT_FORMATS = [['md', 'Markdown'], ['csv', 'CSV'], ['json', 'JSON']];
-const KINDS: DisplayKind[] = ['highlight', 'highlight_with_note', 'note', 'dogear', 'markup', 'unknown'];
 const SEARCH_DELAY_MS = 300;
 
 const colorName = (color: string | null, t: TFunction) => {
@@ -59,10 +56,12 @@ const Placeholder = ({ row }: { row: OverviewAnnotation }) => {
   const t = useT();
   const kind = placeholderFor(row);
   if (!kind) return null;
+  const Icon = kind === 'dogear' ? Bookmark : PenLine;
   return (
     <p className={styles.placeholder}>
-      <PenLine size={15} aria-hidden="true" focusable={false} />
-      {kind === 'markup' ? t('Handwritten markup, preview not available')
+      <Icon size={15} aria-hidden="true" focusable={false} />
+      {kind === 'dogear' ? t('Dog-eared page')
+        : kind === 'markup' ? t('Handwritten markup, preview not available')
         : kind === 'empty' ? t('(no text captured)')
         : row.raw_type ? t('Unknown annotation type “{type}”, preview not available', { type: row.raw_type })
         : t('Annotation without readable content')}
@@ -70,26 +69,21 @@ const Placeholder = ({ row }: { row: OverviewAnnotation }) => {
   );
 };
 
-const AnnotationRow = ({ row, group, devices, canRead }: {
-  row: OverviewAnnotation; group: OverviewGroup; devices: OverviewPage['devices']; canRead: boolean;
+const AnnotationRow = memo(({ row, book, devices, canRead }: {
+  row: OverviewAnnotation; book: OverviewBook; devices: OverviewPage['devices']; canRead: boolean;
 }) => {
   const { t, locale } = useI18n();
-  const href = readerHref(row, group.book, canRead);
+  const href = readerHref(row, book, canRead);
   const instant = row.modified_at ? parseApiTimestamp(row.modified_at) : null;
   const isPassage = row.display_kind === 'highlight' || row.display_kind === 'highlight_with_note';
   return (
-    <li className={styles.row} data-kind={row.display_kind}>
+    <li className={styles.row}>
       {isPassage && (
         <span className={styles.bar} role="img" aria-label={colorName(row.highlight_color, t)}
           style={{ background: COLOR_HEX[row.highlight_color ?? ''] ?? 'var(--border-strong)' }} />
       )}
       <div className={styles.body}>
         <Placeholder row={row} />
-        {row.display_kind === 'dogear' && (
-          <p className={styles.placeholder}>
-            <Bookmark size={15} aria-hidden="true" focusable={false} /> {t('Dog-eared page')}
-          </p>
-        )}
         {row.highlighted_text?.trim() && <blockquote>{row.highlighted_text}</blockquote>}
         {row.note_text?.trim() && <p className={styles.note}>{row.note_text}</p>}
         <p className={styles.meta}>
@@ -110,9 +104,9 @@ const AnnotationRow = ({ row, group, devices, canRead }: {
       </div>
     </li>
   );
-};
+});
 
-const BookGroup = ({ group, devices, canRead, startOpen }: {
+const BookGroup = memo(({ group, devices, canRead, startOpen }: {
   group: OverviewGroup; devices: OverviewPage['devices']; canRead: boolean; startOpen: boolean;
 }) => {
   const t = useT();
@@ -136,7 +130,7 @@ const BookGroup = ({ group, devices, canRead, startOpen }: {
           <>
             <ul className={styles.rows} role="list">
               {rows.map((row) => (
-                <AnnotationRow key={row.annotation_id} row={row} group={group} devices={devices} canRead={canRead} />
+                <AnnotationRow key={row.annotation_id} row={row} book={book} devices={devices} canRead={canRead} />
               ))}
             </ul>
             <p className={styles.bookFooter}>
@@ -150,7 +144,7 @@ const BookGroup = ({ group, devices, canRead, startOpen }: {
       </details>
     </li>
   );
-};
+});
 
 const Filter = ({ label, value, options, onChange }: {
   label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void;
@@ -168,7 +162,7 @@ export const AnnotationsOverview = () => {
   const me = useMe().data;
   const search = useSearch();
   const [, navigate] = useLocation();
-  const filters = useMemo(() => parseFilters(search), [search]);
+  const filters = parseFilters(search);
   const query = filterQuery(filters);
   const [draft, setDraft] = useState(filters.q ?? '');
   const overview = useInfiniteQuery({
@@ -177,16 +171,14 @@ export const AnnotationsOverview = () => {
     queryFn: ({ pageParam, signal }): Promise<OverviewPage> => {
       const params = new URLSearchParams(query);
       if (pageParam) params.set('cursor', pageParam);
-      const suffix = params.toString();
-      return apiGet<OverviewPage>(`/api/annotations${suffix ? `?${suffix}` : ''}`, { signal });
+      return apiGet<OverviewPage>(`/api/annotations?${params}`, { signal });
     },
     getNextPageParam: (last) => last.next_cursor ?? undefined,
-    placeholderData: (previous) => previous,
+    placeholderData: keepPreviousData,
   });
 
   const update = (key: FilterKey, value: string) => {
-    const next = filterQuery({ ...parseFilters(search), [key]: value });
-    navigate(`${SPA_ROUTES.annotationsOverview}${next ? `?${next}` : ''}`, { replace: true });
+    navigate(`${SPA_ROUTES.annotationsOverview}${filterQuery({ ...filters, [key]: value })}`, { replace: true });
   };
   const clear = () => {
     setDraft('');
@@ -237,8 +229,8 @@ export const AnnotationsOverview = () => {
           </span>
         </label>
         <Filter label={t('Type')} value={filters.type ?? ''} onChange={(value) => update('type', value)} options={[all,
-          ...KINDS.filter((kind) => first?.totals_by_type[kind] || filters.type === kind)
-            .map((kind) => ({ value: kind, label: `${kindName(kind, t)} (${first?.totals_by_type[kind] ?? 0})` }))]} />
+          ...DISPLAY_KINDS.filter((kind) => totals[kind] || filters.type === kind)
+            .map((kind) => ({ value: kind, label: `${kindName(kind, t)} (${totals[kind] ?? 0})` }))]} />
         <Filter label={t('Device')} value={filters.device ?? ''} onChange={(value) => update('device', value)} options={[all,
           ...Object.keys(devices).map((id) => ({ value: id, label: annotationDeviceLabel(id, devices, t('Unknown device'), t('Deleted device'), t('Browser')) })),
           ...(first?.has_unassigned || filters.device === 'unknown' ? [{ value: 'unknown', label: t('Unknown device') }] : [])]} />
@@ -266,7 +258,7 @@ export const AnnotationsOverview = () => {
                   <summary><Download size={14} aria-hidden="true" focusable={false} /> {t('Export')}</summary>
                   <div>
                     {EXPORT_FORMATS.map(([extension, name]) => (
-                      <a key={extension} download href={apiUrl(`/api/annotations/export.${extension}${query ? `?${query}` : ''}`)}>{name}</a>
+                      <a key={extension} download href={apiUrl(`/api/annotations/export.${extension}${query}`)}>{name}</a>
                     ))}
                   </div>
                 </details>

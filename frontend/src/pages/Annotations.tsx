@@ -6,6 +6,7 @@ import { apiGet, apiPatch, apiPost, apiUrl } from '../lib/api';
 import { useBook, useMe, useKoboTwoWayAnnotations, selectKoboTwoWayBook } from '../lib/queries';
 import { useAnnouncer } from '../lib/a11y/announcer';
 import { authorityLabel, opaqueLabel } from '../lib/koboTwoWay';
+import { COLOR_HEX, sourceLabel } from '../lib/annotationLabels';
 import { assignmentOverride, effectiveDevice, annotationDeviceLabel, assignmentToastReducer, type AssignmentToast } from '../lib/annotationDevices';
 import { SpinnerCentered } from '../components/Spinner';
 import { EmptyState } from '../components/EmptyState';
@@ -30,15 +31,6 @@ interface ActiveDevice extends DeviceSummary { public_id: string; active: boolea
 interface Payload { annotations: Annotation[]; annotation_count: number; devices: Record<string, DeviceSummary> }
 type Entry = { kind: 'annotation'; annotation: Annotation } | { kind: 'group'; id: string | null; label: string; count: number };
 
-/* The API normalises the stored wire hex to a display name (F-5769c9), so this
- * keys on names and must cover the WHOLE Kobo palette — pink and grey included.
- * Every organic highlight from a greyscale device (Clara BW) is grey; without a
- * grey entry they all fall through to yellow, which is the bug this page was
- * showing. `red` has no Kobo equivalent and is web-reader only. */
-const COLOR_HEX: Record<string, string> = {
-  yellow: '#e6c34a', red: '#d9534f', green: '#5cb85c', blue: '#5b9bd5',
-  pink: '#e8afcf', grey: '#a0a0a0',
-};
 const CHUNK_SIZE = 500;
 
 function chunks<T>(items: T[], size: number): T[][] {
@@ -202,7 +194,6 @@ export function Annotations({ id }: { id: string }) {
     ? ({ yellow: t('Yellow'), red: t('Red'), green: t('Green'), blue: t('Blue'),
          pink: t('Pink'), grey: t('Grey') } as Record<string, string>)[color] || t('Unknown color')
     : t('Unknown color'));
-  const sourceLabel = (source: string | null) => source === 'kobo' ? t('Kobo') : source === 'koreader' ? t('KOReader') : source === 'webreader' ? t('Web reader') : source === 'textquote' ? t('Reading app') : source === 'crosspoint' ? t('CrossPoint') : t('Unknown source');
   const toggle = (annotationId: string) => setSelected((current) => {
     const next = new Set(current); if (next.has(annotationId)) next.delete(annotationId); else next.add(annotationId); return next;
   });
@@ -324,7 +315,7 @@ export function Annotations({ id }: { id: string }) {
                 style={{ background: (row.highlight_color && COLOR_HEX[row.highlight_color]) || 'var(--border)' }} />}
               <div className={styles.body}>
                 {!unanchored && <blockquote className={styles.quote}>{row.highlighted_text}</blockquote>}{row.note_text && <p className={styles.note}>{row.note_text}</p>}
-                <div className={styles.meta}><span>{sourceLabel(row.source)}</span><span aria-hidden="true">·</span>
+                <div className={styles.meta}><span>{sourceLabel(row.source, t)}</span><span aria-hidden="true">·</span>
                   {group === 'device' ? <span>{deviceLabel(current)}</span> : <select className={!current ? styles.unknown : ''} value={overrideOf(row) ?? 'unknown'}
                     aria-label={t('Device: {name}', { name: current ? deviceLabel(current) : t('unknown') })}
                     onClick={(event) => event.stopPropagation()} onChange={(event) => void setOneAssignment(row, event.target.value === 'unknown' ? null : event.target.value)}>

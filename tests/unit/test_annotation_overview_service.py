@@ -5,7 +5,9 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from tests.unit.annotation_overview_world import add, library, session, user  # noqa: F401
+from tests.unit.annotation_overview_world import (  # noqa: F401
+    add, device, library, session, user,
+)
 
 
 pytestmark = pytest.mark.unit
@@ -174,29 +176,22 @@ def test_materialization_evidence_is_exposed(session, add, overview):
     }
 
 
-def test_filters_narrow_rows_and_book_counts(session, add, overview):
-    from cps import ub
-
-    device = ub.Device(user_id=7, kind="kobo", display_name="Clara", active=True,
-                       created_by="auto")
-    other = ub.Device(user_id=7, kind="kobo", display_name="Libra", active=True,
-                      created_by="auto")
-    session.add_all([device, other])
-    session.commit()
-    add("origin", origin_device_id=device.id, highlight_color="#F6F3B3")
-    add("reassigned", origin_device_id=device.id, assigned_device_id=other.id,
+def test_filters_narrow_rows_and_book_counts(device, add, overview):
+    clara, libra = device("Clara"), device("Libra")
+    add("origin", origin_device_id=clara.id, highlight_color="#F6F3B3")
+    add("reassigned", origin_device_id=clara.id, assigned_device_id=libra.id,
         highlight_color="yellow")
     add("web", source="webreader", highlight_color="#B2E1E8", book_id=4)
 
-    assert sorted(_ids(overview(device_id=device.id))) == ["origin"]
-    assert sorted(_ids(overview(device_id=other.id))) == ["reassigned"]
+    assert sorted(_ids(overview(device_id=clara.id))) == ["origin"]
+    assert sorted(_ids(overview(device_id=libra.id))) == ["reassigned"]
     assert _ids(overview(device_id=0)) == ["web"]
     assert sorted(_ids(overview(color="yellow"))) == ["origin", "reassigned"]
     assert _ids(overview(source="webreader")) == ["web"]
     assert _ids(overview(book_id=4)) == ["web"]
-    page = overview(color="yellow", device_id=device.id)
+    page = overview(color="yellow", device_id=clara.id)
     assert page.books[1].count == 1
-    assert page.device_ids == {device.id, other.id}
+    assert page.device_ids == {clara.id, libra.id}
     assert page.has_unassigned is True
     assert page.colors == {"yellow", "blue"}
     assert page.sources == {"kobo", "webreader"}

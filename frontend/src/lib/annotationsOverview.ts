@@ -1,6 +1,9 @@
+import { sourceLabel } from './annotationLabels.ts';
+import type { TFunction } from './i18n';
 import { getPrimaryReadTarget } from './readerTarget.ts';
 
-export type DisplayKind = 'highlight' | 'highlight_with_note' | 'note' | 'dogear' | 'markup' | 'unknown';
+export const DISPLAY_KINDS = ['highlight', 'highlight_with_note', 'note', 'dogear', 'markup', 'unknown'] as const;
+export type DisplayKind = typeof DISPLAY_KINDS[number];
 
 export interface OverviewAnnotation {
   annotation_id: string;
@@ -50,8 +53,6 @@ const FILTER_KEYS = ['device', 'type', 'color', 'source', 'q', 'sort'] as const;
 export type FilterKey = typeof FILTER_KEYS[number];
 export type OverviewFilters = Partial<Record<FilterKey, string>>;
 
-type Translate = (key: string) => string;
-
 export const parseFilters = (search: string): OverviewFilters => {
   const params = new URLSearchParams(search);
   return Object.fromEntries(
@@ -65,7 +66,8 @@ export const filterQuery = (filters: OverviewFilters): string => {
     const value = filters[key];
     if (value) params.set(key, value);
   });
-  return params.toString();
+  const query = params.toString();
+  return query && `?${query}`;
 };
 
 export const hasActiveFilter = (filters: OverviewFilters): boolean =>
@@ -87,9 +89,8 @@ export const groupByBook = (pages: OverviewPage[]): OverviewGroup[] => {
   return [...groups.values()];
 };
 
-export const placeholderFor = (row: OverviewAnnotation): 'markup' | 'unknown' | 'empty' | null => {
-  if (row.display_kind === 'markup' || row.display_kind === 'unknown') return row.display_kind;
-  if (row.display_kind === 'dogear') return null;
+export const placeholderFor = (row: OverviewAnnotation): 'markup' | 'unknown' | 'dogear' | 'empty' | null => {
+  if (row.display_kind === 'markup' || row.display_kind === 'unknown' || row.display_kind === 'dogear') return row.display_kind;
   return row.highlighted_text?.trim() || row.note_text?.trim() ? null : 'empty';
 };
 
@@ -103,19 +104,8 @@ export const readerHref = (
     : target;
 };
 
-export const sourceLabel = (source: string | null, t: Translate): string => {
-  switch (source) {
-    case 'kobo': return t('Kobo');
-    case 'koreader': return t('KOReader');
-    case 'webreader': return t('Web reader');
-    case 'textquote': return t('Reading app');
-    case 'crosspoint': return t('CrossPoint');
-    default: return t('Unknown source');
-  }
-};
-
 export const originLabel = (
-  { source, provenance }: Pick<OverviewOrigin, 'source' | 'provenance'>, t: Translate,
+  { source, provenance }: Pick<OverviewOrigin, 'source' | 'provenance'>, t: TFunction,
 ): string => {
   if (source !== 'kobo') return sourceLabel(source, t);
   switch (provenance) {

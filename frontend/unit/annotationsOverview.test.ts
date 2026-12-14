@@ -52,7 +52,7 @@ test('rows without readable content get a placeholder and readable rows never do
   assert.equal(placeholderFor(row('a', 1, { highlighted_text: ' ' })), 'empty');
   assert.equal(placeholderFor(row('a', 1)), null);
   assert.equal(placeholderFor(row('a', 1, { display_kind: 'note', highlighted_text: null, note_text: 'Idea' })), null);
-  assert.equal(placeholderFor(row('a', 1, { display_kind: 'dogear', ...blank })), null);
+  assert.equal(placeholderFor(row('a', 1, { display_kind: 'dogear', ...blank })), 'dogear');
 });
 
 test('the reader link names the annotation and is withheld where no position exists', () => {
@@ -67,8 +67,8 @@ test('the reader link names the annotation and is withheld where no position exi
 test('filters survive the URL round trip and foreign parameters are dropped', () => {
   const filters = parseFilters('type=markup&q=a%20b&device=unknown&sort=modified&evil=1');
   assert.deepEqual(filters, { type: 'markup', q: 'a b', device: 'unknown', sort: 'modified' });
-  assert.equal(filterQuery(filters), 'device=unknown&type=markup&q=a+b&sort=modified');
-  assert.equal(filterQuery({ ...filters, q: '', sort: '' }), 'device=unknown&type=markup');
+  assert.equal(filterQuery(filters), '?device=unknown&type=markup&q=a+b&sort=modified');
+  assert.equal(filterQuery({ ...filters, q: '', sort: '' }), '?device=unknown&type=markup');
   assert.equal(filterQuery({}), '');
 });
 

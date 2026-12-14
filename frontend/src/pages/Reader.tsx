@@ -2131,12 +2131,13 @@ export function Reader({ id }: { id: string }) {
               if (!cfi) return row;
               return { ...row, cfi_range: cfi };
             }));
-            const requested = displayRows.find((row) => row.annotation_id === requestedAnnotationRef.current);
-            const wasRequested = requestedAnnotationRef.current !== null;
+            const requestedId = requestedAnnotationRef.current;
             requestedAnnotationRef.current = null;
-            const target = requested && (mapped.get(requested.annotation_id) ?? requested.cfi_range);
+            if (requestedId === null) return;
+            const requested = displayRows.find((row) => row.annotation_id === requestedId);
+            const target = requested && (mapped.get(requestedId) ?? requested.cfi_range);
             if (requested && target) goToAnnotation({ ...requested, cfi_range: target });
-            else if (wasRequested) {
+            else {
               setAnnOpen(true);
               announce(t('Location unavailable'));
             }

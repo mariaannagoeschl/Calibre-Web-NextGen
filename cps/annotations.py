@@ -47,6 +47,7 @@ from flask import Blueprint, Response, abort, g, jsonify, request, url_for
 from flask_babel import gettext as _
 from sqlalchemy import and_, case, false, func, literal, or_, select, union_all
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import lazyload, load_only, selectinload
 
 from . import calibre_db, db, logger, ub
 from .admin import admin_required
@@ -69,6 +70,8 @@ from .services.annotation_overview import (
     SORTS,
     InvalidCursor,
     OverviewFilters,
+    in_values,
+    live_annotations,
     query_overview,
 )
 from .services import device_capabilities, device_delivery, device_registry
@@ -311,17 +314,9 @@ def _visible_books_for_owner(owner, book_ids):
     return books
 
 
-def _book_in_scope(column, visible_ids):
-    """Return a compact SQL predicate for a request-snapshot visibility set."""
-    if not visible_ids:
-        return false()
-    values = func.json_each(json.dumps(sorted(visible_ids))).table_valued("value").alias()
-    return column.in_(select(values.c.value))
-
-
 def _owner_book_in_scope(owner_column, book_column, scopes):
     clauses = [
-        and_(owner_column == owner_id, _book_in_scope(book_column, visible_ids))
+        and_(owner_column == owner_id, in_values(book_column, visible_ids))
         for owner_id, visible_ids in scopes.items()
     ]
     return or_(*clauses) if clauses else false()
@@ -331,7 +326,7 @@ def _device_book_in_scope(device_column, book_column, devices, scopes):
     clauses = [
         and_(
             device_column == device.id,
-            _book_in_scope(book_column, scopes.get(int(device.user_id), frozenset())),
+            in_values(book_column, scopes.get(int(device.user_id), frozenset())),
         )
         for device in devices
     ]
@@ -902,7 +897,7 @@ def device_annotation_counts(public_id, *, user_id, session):
     ).filter(
         ub.Annotation.user_id == user_id,
         ub.Annotation.hidden.isnot(True),
-        _book_in_scope(ub.Annotation.book_id, visible_ids),
+        in_values(ub.Annotation.book_id, visible_ids),
         or_(
             ub.Annotation.origin_device_id == device.id,
             ub.Annotation.assigned_device_id == device.id,
@@ -970,7 +965,7 @@ def restore_annotation_device(public_id, *, user_id, session, commit):
     ).filter(
         ub.DeviceRetiredAssignment.device_id == device.id,
         ub.Annotation.hidden.isnot(True),
-        _book_in_scope(ub.Annotation.book_id, visible_ids),
+        in_values(ub.Annotation.book_id, visible_ids),
     ).yield_per(200)
     for snapshot, annotation, state in snapshots:
         if annotation is not None and annotation.assigned_device_id is None:
@@ -1113,7 +1108,7 @@ def annotation_device_annotations(public_id):
         visible_ids = _device_visibility_scopes(
             [device], {} if owner is None else {int(owner.id): owner}, ub.session,
         ).get(int(device.user_id), frozenset())
-        query = query.filter(_book_in_scope(ub.Annotation.book_id, visible_ids))
+        query = query.filter(in_values(ub.Annotation.book_id, visible_ids))
         facet_rows = query.with_entities(
             ub.Annotation.annotation_type,
             func.count(ub.Annotation.id),
@@ -1234,7 +1229,7 @@ def annotation_device_positions(public_id):
         ).get(int(device.user_id), frozenset())
         query = ub.session.query(ub.DeviceReadingPosition).filter(
             ub.DeviceReadingPosition.device_id == device.id,
-            _book_in_scope(ub.DeviceReadingPosition.book_id, visible_ids),
+            in_values(ub.DeviceReadingPosition.book_id, visible_ids),
         )
         total = query.count()
         rows = query.order_by(
@@ -1375,7 +1370,7 @@ def annotation_device_inventory(public_id):
             .filter(
                 or_(
                     ub.DeviceInventoryItem.book_id.is_(None),
-                    _book_in_scope(ub.DeviceInventoryItem.book_id, visible_ids),
+                    in_values(ub.DeviceInventoryItem.book_id, visible_ids),
                 ),
             )
         )
@@ -2008,17 +2003,7 @@ _EXPORT_FIELDS = (
 
 def _visible_user_annotations_query(session, user_id: int, book_id: int):
     """Canonical visible-set query for every per-user/per-book surface."""
-    return (
-        session.query(ub.Annotation)
-        .filter(
-            ub.Annotation.user_id == user_id,
-            ub.Annotation.book_id == book_id,
-        )
-        .filter(
-            (ub.Annotation.hidden.is_(None))
-            | (ub.Annotation.hidden == False)  # noqa: E712 — SQLA needs ==
-        )
-    )
+    return live_annotations(session, user_id).filter(ub.Annotation.book_id == book_id)
 
 
 def count_user_annotations(user_id: int, book_id: int, session=None) -> int:
@@ -2538,10 +2523,6 @@ def _overview_request():
     ), _overview_choice("sort", SORTS) or SORTS[0]
 
 
-def _invalid_overview_response(field, message):
-    return jsonify({"error": "invalid_filter", "field": field, "message": message}), 400
-
-
 def _overview_row(row, device_public_ids):
     annotation = row.annotation
     return {
@@ -2570,7 +2551,11 @@ def _overview_books(books):
     if not books:
         return {}
     overrides = user_cover.overrides_for_user(current_user.id, books, session=ub.session)
-    entities = calibre_db.session.query(db.Books).filter(db.Books.id.in_(books)).all()
+    entities = calibre_db.session.query(db.Books).filter(db.Books.id.in_(books)).options(
+        load_only(db.Books.id, db.Books.title, db.Books.has_cover, db.Books.last_modified),
+        lazyload("*"),
+        selectinload(db.Books.data),
+    ).all()
     return {
         str(book.id): {
             "id": book.id,
@@ -2614,10 +2599,10 @@ def _overview_response(render, *, cursor=None, limit=None):
             user=current_user, session=ub.session, library=calibre_db,
             filters=filters, sort=sort, cursor=cursor, limit=limit,
         ))
-    except InvalidOverviewFilter as error:
-        return _invalid_overview_response(error.field, str(error))
-    except InvalidCursor as error:
-        return _invalid_overview_response("cursor", str(error))
+    except (InvalidOverviewFilter, InvalidCursor) as error:
+        return jsonify({
+            "error": "invalid_filter", "field": error.field, "message": str(error),
+        }), 400
     except SQLAlchemyError:
         return _database_error_response("annotation overview")
 
@@ -2659,20 +2644,13 @@ def _overview_export_record(row, books):
 
 
 def _markdown_export_row(row):
-    annotation = row.annotation
-    text = annotation.highlighted_text
+    text = row.annotation.highlighted_text
     status = _content_status(row)
     if status != "captured":
         kind = row.raw_type or "unknown type"
         marker = f"[{kind}: {status}]" if status == CONTENT_NOT_AVAILABLE else f"[{kind}]"
         text = "\n".join(part for part in (marker, text) if part)
-    return SimpleNamespace(
-        highlighted_text=text,
-        highlight_color=annotation.highlight_color,
-        note_text=annotation.note_text,
-        chapter_progress=annotation.chapter_progress,
-        source=annotation.source,
-    )
+    return SimpleNamespace(**{**_row_to_dict(row.annotation), "highlighted_text": text})
 
 
 def _overview_rows_by_book(page):
