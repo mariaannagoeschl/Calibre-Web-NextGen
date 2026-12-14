@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { COLOR_HEX } from '../src/lib/annotationLabels.ts';
 import {
   filterQuery, groupByBook, hasActiveFilter, originLabel, parseFilters, placeholderFor, readerHref,
   type OverviewAnnotation, type OverviewBook, type OverviewPage,
@@ -15,7 +16,7 @@ const book = (id: number, title: string, count: number): OverviewBook => ({
   id, title, count, cover_url: null, formats: ['EPUB'], origins: [{ source: 'kobo', provenance: null, count }],
 });
 const page = (annotations: OverviewAnnotation[], books: OverviewBook[]): OverviewPage => ({
-  annotations, books: Object.fromEntries(books.map((item) => [String(item.id), item])), devices: {},
+  annotations, books: Object.fromEntries(books.map((item) => [String(item.id), item])), devices: {}, filter_devices: [],
   totals_by_type: {}, orphaned_count: 0, colors: [], sources: [], has_unassigned: false, next_cursor: null,
 });
 
@@ -62,6 +63,19 @@ test('the reader link names the annotation and is withheld where no position exi
   assert.equal(readerHref(row('id', 7, { position_type: 'unanchored' }), epub, true), null);
   assert.equal(readerHref(row('id', 7), { ...epub, formats: [] }, true), null);
   assert.equal(readerHref(row('id', 7), { ...epub, formats: ['PDF'] }, true), '/view/7/pdf');
+});
+
+test('a PDF or comic annotation opens the format it was made in', () => {
+  const both = { ...book(7, 'Book', 1), formats: ['EPUB', 'PDF', 'CBZ'] };
+  assert.equal(readerHref(row('id', 7, { position_type: 'pdf_quad' }), both, true), '/view/7/pdf');
+  assert.equal(readerHref(row('id', 7, { position_type: 'comic_page' }), both, true), '/view/7/cbz');
+  assert.equal(readerHref(row('id', 7, { position_type: 'pdf_quad' }), { ...both, formats: ['EPUB'] }, true), null);
+  assert.equal(readerHref(row('id', 7, { position_type: 'pdf_quad' }), both, false), null);
+  assert.equal(readerHref(row('id', 7, { position_type: 'cfi' }), both, true), '/read/7?annotation=id');
+});
+
+test('every color of the Kobo palette and the web reader has a swatch', () => {
+  assert.deepEqual(Object.keys(COLOR_HEX).sort(), ['blue', 'green', 'grey', 'pink', 'red', 'yellow']);
 });
 
 test('filters survive the URL round trip and foreign parameters are dropped', () => {

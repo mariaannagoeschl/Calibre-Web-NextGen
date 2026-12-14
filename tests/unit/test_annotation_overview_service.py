@@ -242,6 +242,30 @@ def test_pages_cover_every_row_once(add, overview, sort):
     assert len(set(paged)) == 17
 
 
+def test_an_edit_on_the_server_counts_as_the_last_change(add, overview):
+    clock = datetime(2026, 3, 1, 12, 0)
+    add("imported", client_modified_at=clock, content_revision=1,
+        server_modified_at=clock + timedelta(days=90))
+    add("edited", client_modified_at=clock, content_revision=2,
+        server_modified_at=clock + timedelta(days=60))
+
+    page = overview(sort="modified")
+
+    assert [(row.annotation.annotation_id, row.modified_at) for row in page.rows] == [
+        ("edited", clock + timedelta(days=60)), ("imported", clock),
+    ]
+
+
+def test_devices_offered_as_filters_are_the_ones_that_match(device, add, overview):
+    clara, libra = device("Clara"), device("Libra")
+    add("reassigned", origin_device_id=clara.id, assigned_device_id=libra.id)
+
+    page = overview()
+
+    assert page.filter_device_ids == {libra.id}
+    assert page.device_ids == {clara.id, libra.id}
+
+
 def test_modified_sort_is_newest_first_with_a_clock_fallback(add, overview):
     clock = datetime(2026, 12, 1)
     add("device-clock", client_modified_at=clock + timedelta(days=2),

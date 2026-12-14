@@ -123,6 +123,38 @@ test('an annotation link without a usable place opens the list of highlights', a
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
+test('an annotation link does not pull a reader away who already turned the page', async ({ page }) => {
+  const fixture = await openFixture(page, false, false, true);
+  const body = await page.evaluate(async (id) => (await fetch(`/annotations/${id}/data.json`)).text(), fixture.id);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route(`**/annotations/${fixture.id}/data.json`, async (route) => {
+    await held;
+    await route.fulfill({ contentType: 'application/json', body });
+  });
+  fixture.bookmarkWrites.length = 0;
+  await page.goto(`/app/read/${fixture.id}?annotation=native`);
+  await expect(page.locator('iframe').first()).toBeVisible({ timeout: 20_000 });
+  await expect.poll(async () => {
+    await page.keyboard.press('ArrowRight');
+    return fixture.bookmarkWrites.length;
+  }, { intervals: [1000] }).toBeGreaterThan(0);
+  answer();
+  const mark = page.locator('[data-id="native"] rect').first();
+  await expect(mark).toBeAttached({ timeout: 20_000 });
+  await page.waitForTimeout(1500);
+  await expect(mark).not.toBeInViewport();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('an annotation link whose highlights cannot be loaded shows the failure', async ({ page }) => {
+  const fixture = await openFixture(page);
+  await page.route(`**/annotations/${fixture.id}/data.json`, (route) => route.fulfill({ status: 500, json: {} }));
+  await page.goto(`/app/read/${fixture.id}?annotation=native`);
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible({ timeout: 20_000 });
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 for (const table of tableFixtures) {
   test(`a native highlight ${table.name} is visible despite implied tbody (#3045)`, async ({ page }) => {
     const errors: string[] = [];

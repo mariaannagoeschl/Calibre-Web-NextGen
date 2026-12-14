@@ -1,6 +1,6 @@
 import { sourceLabel } from './annotationLabels.ts';
 import type { TFunction } from './i18n';
-import { getPrimaryReadTarget } from './readerTarget.ts';
+import { getPrimaryReadTarget, getReadTargets } from './readerTarget.ts';
 
 export const DISPLAY_KINDS = ['highlight', 'highlight_with_note', 'note', 'dogear', 'markup', 'unknown'] as const;
 export type DisplayKind = typeof DISPLAY_KINDS[number];
@@ -39,6 +39,7 @@ export interface OverviewPage {
   annotations: OverviewAnnotation[];
   books: Record<string, OverviewBook>;
   devices: Record<string, { label: string; model: string | null; type: string }>;
+  filter_devices: string[];
   totals_by_type: Partial<Record<DisplayKind, number>>;
   orphaned_count: number;
   colors: string[];
@@ -94,10 +95,20 @@ export const placeholderFor = (row: OverviewAnnotation): 'markup' | 'unknown' | 
   return row.highlighted_text?.trim() || row.note_text?.trim() ? null : 'empty';
 };
 
+const FIXED_LAYOUT_FORMATS: Record<string, string[]> = {
+  pdf_quad: ['pdf'],
+  comic_page: ['cbz', 'cbr', 'cbt'],
+};
+
 export const readerHref = (
   row: OverviewAnnotation, book: OverviewBook, canRead: boolean,
 ): string | null => {
   if (row.position_type === 'unanchored') return null;
+  const fixedLayout = FIXED_LAYOUT_FORMATS[row.position_type ?? ''];
+  if (fixedLayout) {
+    return getReadTargets(book.id, book.formats, canRead)
+      .find((target) => fixedLayout.includes(target.format))?.href ?? null;
+  }
   const target = getPrimaryReadTarget(book.id, book.formats, canRead);
   return target?.startsWith('/read/')
     ? `${target}?annotation=${encodeURIComponent(row.annotation_id)}`

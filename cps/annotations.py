@@ -2583,6 +2583,10 @@ def _overview_payload(page):
         "annotations": [_overview_row(row, device_public_ids) for row in page.rows],
         "books": _overview_books(page.books),
         "devices": devices,
+        "filter_devices": sorted(
+            device_public_ids[device_id] for device_id in page.filter_device_ids
+            if device_id in device_public_ids
+        ),
         "totals_by_type": page.totals_by_type,
         "orphaned_count": page.orphaned_count,
         "colors": sorted(page.colors),
@@ -2628,7 +2632,7 @@ def _content_status(row):
         (value or "").strip()
         for value in (row.annotation.highlighted_text, row.annotation.note_text)
     )
-    if row.display_kind == "markup" or not has_content:
+    if row.display_kind in ("markup", "unknown") or not has_content:
         return CONTENT_NOT_AVAILABLE
     return "captured"
 

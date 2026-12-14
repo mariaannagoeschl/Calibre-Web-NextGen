@@ -5,8 +5,8 @@ The overview lists every highlight, note and dog-ear the signed-in user has on t
 ## What it shows
 
 - Annotations are grouped by book, with the cover, the title and the number of annotations that match the current filters. Expand a book to read them.
-- Each annotation shows its passage, note, color, device, source, position and the date it was last changed.
-- **Open in reader** opens an EPUB at the annotation. If the place cannot be found in the current file, the reader opens its list of highlights instead. PDF and comic annotations open the book without jumping to the place.
+- Each annotation shows its passage, note, color, device, source, position and the date it was last changed. For an annotation that was never changed after it arrived, that is the date from the device.
+- **Open in reader** opens an EPUB at the annotation. If the place cannot be found in the current file, the reader opens its list of highlights instead. PDF and comic annotations open the PDF or comic file without jumping to the place.
 - The line under a book title says how its annotations reached the server:
 
 | Label | Meaning |

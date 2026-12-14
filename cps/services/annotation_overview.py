@@ -70,6 +70,7 @@ class OverviewPage:
     orphaned_count: int
     books: dict
     device_ids: frozenset
+    filter_device_ids: frozenset
     has_unassigned: bool
     colors: frozenset
     sources: frozenset
@@ -94,7 +95,9 @@ def _is_filled(column):
 
 _HAS_TEXT = _is_filled(ub.Annotation.highlighted_text)
 _HAS_NOTE = _is_filled(ub.Annotation.note_text)
+_CHANGED_SINCE_ARRIVAL = func.coalesce(ub.Annotation.content_revision, 1) > 1
 _MODIFIED_AT = func.coalesce(
+    case((_CHANGED_SINCE_ARRIVAL, ub.Annotation.server_modified_at)),
     ub.Annotation.client_modified_at,
     ub.Annotation.server_modified_at,
     ub.Annotation.created_at,
@@ -365,6 +368,9 @@ def query_overview(*, user, session, library, filters=OverviewFilters(),
             device_id for origin, assigned, _color, _source in facets
             for device_id in (origin, assigned) if device_id is not None
         ),
+        filter_device_ids=frozenset(
+            assigned or origin for origin, assigned, _color, _source in facets
+        ) - {None},
         has_unassigned=any(
             origin is None and assigned is None
             for origin, assigned, _color, _source in facets

@@ -54,6 +54,15 @@ def test_csv_lists_every_book_and_marks_uncaptured_content(mixed, fetch):
     assert rows[1]["highlighted_text"] == ""
 
 
+def test_an_unknown_type_is_marked_even_when_it_carries_text(add, fetch):
+    add("sticker", annotation_type="sticker", highlighted_text="Partial")
+
+    assert _csv(fetch("/export.csv"))[0]["content_status"] == MARKER
+    body = fetch("/export.md").get_data(as_text=True)
+    assert f"> [sticker: {MARKER}]" in body
+    assert "> Partial" in body
+
+
 def test_csv_keeps_the_per_book_columns(mixed, fetch):
     from cps.annotations import _EXPORT_FIELDS
 

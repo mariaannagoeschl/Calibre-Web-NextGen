@@ -77,6 +77,7 @@ def test_payload_shape(session, add, device, fetch):
         "devices": {reader.public_id: {
             "label": "Clara", "model": "Clara BW", "type": "kobo",
         }},
+        "filter_devices": [reader.public_id],
         "totals_by_type": {"highlight_with_note": 1},
         "orphaned_count": 1,
         "colors": ["yellow"],

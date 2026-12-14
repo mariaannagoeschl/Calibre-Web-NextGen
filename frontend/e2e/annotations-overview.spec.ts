@@ -32,7 +32,11 @@ const stub = async (page: Page, available = rows) => {
       ...sum, [row.display_kind]: (sum[row.display_kind] ?? 0) + 1,
     }), {});
     return route.fulfill({ json: {
-      annotations: matching, books, devices: { clara: { label: 'Clara', model: 'Clara BW', type: 'kobo' } },
+      annotations: matching, books, devices: {
+        clara: { label: 'Clara', model: 'Clara BW', type: 'kobo' },
+        retired: { label: 'Retired', model: null, type: 'kobo' },
+      },
+      filter_devices: ['clara'],
       totals_by_type: totals, orphaned_count: available.length ? 2 : 0, colors: ['blue', 'yellow'],
       sources: ['kobo', 'webreader'], has_unassigned: true, next_cursor: null,
     } });
@@ -120,6 +124,34 @@ test('opening the overview again from the menu drops the previous search', async
   await expect(search).toHaveValue('');
   await expect(page.getByText('4 annotations', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/app\/annotations$/);
+});
+
+test('only devices that can match are offered as filters', async ({ page }) => {
+  await stub(page);
+  await page.goto('/app/annotations');
+  await expect(page.getByLabel('Device').locator('option')).toHaveText(['All', 'Clara', 'Unknown device']);
+});
+
+test('coming back to the overview refreshes it even while more pages are waiting', async ({ page }) => {
+  let title = 'Before the edit';
+  await page.route(/\/api\/annotations(\?.*)?$/, async (route) => {
+    const isNextPage = new URL(route.request().url()).searchParams.has('cursor');
+    const served = title;
+    await new Promise((resolve) => setTimeout(resolve, isNextPage ? 3000 : 500));
+    await route.fulfill({ json: {
+      annotations: [isNextPage ? rows[3] : rows[0]],
+      books: isNextPage ? { 2: books[2] } : { 1: { ...books[1], title: served } },
+      devices: {}, filter_devices: [], totals_by_type: { highlight: 2 }, orphaned_count: 0, colors: [], sources: [],
+      has_unassigned: true, next_cursor: isNextPage ? null : 'next',
+    } }).catch(() => undefined);
+  });
+  await page.goto('/app/annotations');
+  await expect(page.getByText('Before the edit', { exact: true }).last()).toBeVisible();
+  await page.getByRole('link', { name: 'Calibre-Web NextGen' }).first().click();
+  await expect(page).not.toHaveURL(/annotations/);
+  title = 'After the edit';
+  await page.goBack();
+  await expect(page.getByText('After the edit', { exact: true }).last()).toBeVisible({ timeout: 8000 });
 });
 
 test('an empty overview explains the Kobo upload rule and offers the full import', async ({ page }) => {

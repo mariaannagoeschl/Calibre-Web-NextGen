@@ -200,7 +200,7 @@ export const AnnotationsOverview = () => {
   const pages = overview.data?.pages;
   const first = pages?.[0];
   const groups = useMemo(() => groupByBook(pages ?? []), [pages]);
-  const canLoadMore = overview.hasNextPage && !overview.isFetchingNextPage && !overview.isFetchNextPageError;
+  const canLoadMore = overview.hasNextPage && !overview.isFetching && !overview.isFetchNextPageError;
   const sentinel = useIntersectionObserver({ onIntersect: () => void overview.fetchNextPage(), enabled: canLoadMore });
   const active = hasActiveFilter(filters);
   const totals = first?.totals_by_type ?? {};
@@ -232,7 +232,7 @@ export const AnnotationsOverview = () => {
           ...DISPLAY_KINDS.filter((kind) => totals[kind] || filters.type === kind)
             .map((kind) => ({ value: kind, label: `${kindName(kind, t)} (${totals[kind] ?? 0})` }))]} />
         <Filter label={t('Device')} value={filters.device ?? ''} onChange={(value) => update('device', value)} options={[all,
-          ...Object.keys(devices).map((id) => ({ value: id, label: annotationDeviceLabel(id, devices, t('Unknown device'), t('Deleted device'), t('Browser')) })),
+          ...(first?.filter_devices ?? []).map((id) => ({ value: id, label: annotationDeviceLabel(id, devices, t('Unknown device'), t('Deleted device'), t('Browser')) })),
           ...(first?.has_unassigned || filters.device === 'unknown' ? [{ value: 'unknown', label: t('Unknown device') }] : [])]} />
         <Filter label={t('Color')} value={filters.color ?? ''} onChange={(value) => update('color', value)} options={[all,
           ...(first?.colors ?? []).map((color) => ({ value: color, label: colorName(color, t) }))]} />
@@ -287,7 +287,7 @@ export const AnnotationsOverview = () => {
             )}
             {overview.hasNextPage && (
               <div ref={sentinel} className={styles.more}>
-                <button type="button" className={styles.button} disabled={overview.isFetchingNextPage}
+                <button type="button" className={styles.button} disabled={overview.isFetching}
                   onClick={() => void overview.fetchNextPage()}>
                   {overview.isFetchNextPageError ? t('Try again') : t('Load more')}
                 </button>

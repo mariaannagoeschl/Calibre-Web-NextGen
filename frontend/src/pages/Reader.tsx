@@ -2133,7 +2133,7 @@ export function Reader({ id }: { id: string }) {
             }));
             const requestedId = requestedAnnotationRef.current;
             requestedAnnotationRef.current = null;
-            if (requestedId === null) return;
+            if (requestedId === null || readerMoved || actedOnPlaceholderRef.current || liveSelection(rendition)) return;
             const requested = displayRows.find((row) => row.annotation_id === requestedId);
             const target = requested && (mapped.get(requestedId) ?? requested.cfi_range);
             if (requested && target) goToAnnotation({ ...requested, cfi_range: target });
@@ -2143,7 +2143,9 @@ export function Reader({ id }: { id: string }) {
             }
           })
           .catch(() => {
-            if (!stale()) setAnnLoad('failed');
+            if (stale()) return;
+            setAnnLoad('failed');
+            if (requestedAnnotationRef.current !== null) setAnnOpen(true);
           });
         };
         loadAnnotationsRef.current = loadAnnotations;
